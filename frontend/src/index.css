@@ -1,0 +1,481 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Core Backgrounds */
+  --app-bg: #f4f6fc;
+  --app-bg-accent: #edf1ff;
+  --app-surface: #ffffff;
+  --app-surface-soft: #f7f9ff;
+  --app-surface-elevated: #ffffff;
+  --app-surface-glass: rgba(255, 255, 255, 0.78);
+  --app-surface-glass-strong: rgba(255, 255, 255, 0.90);
+
+  /* Typography */
+  --app-text: #0f172a;
+  --app-text-secondary: #334155;
+  --app-text-muted: #64748b;
+  --app-text-subtle: #94a3b8;
+
+  /* Borders & Focus Ring */
+  --app-border: #e2e8f4;
+  --app-border-strong: #cbd5e8;
+  --app-border-glass: rgba(255, 255, 255, 0.70);
+  --app-ring: rgba(79, 70, 229, 0.24);
+
+  /* Brand & Gradients */
+  --app-primary: #4f46e5;
+  --app-primary-2: #7c3aed;
+  --app-primary-soft: rgba(79, 70, 229, 0.10);
+  --app-primary-border: rgba(79, 70, 229, 0.24);
+  --app-primary-contrast: #ffffff;
+  --app-gradient-primary: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #9333ea 100%);
+  --app-gradient-accent: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+  --app-gradient-mesh:
+    radial-gradient(at 8% 4%, rgba(99, 102, 241, 0.11) 0px, transparent 48%),
+    radial-gradient(at 92% 6%, rgba(168, 85, 247, 0.09) 0px, transparent 44%),
+    radial-gradient(at 50% 96%, rgba(56, 189, 248, 0.08) 0px, transparent 52%);
+
+  /* Financial Semantic Colors */
+  --app-income: #059669;
+  --app-income-text: #047857;
+  --app-income-soft: rgba(16, 185, 129, 0.11);
+  --app-income-border: rgba(16, 185, 129, 0.28);
+  --app-gradient-income: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+
+  --app-expense: #e11d48;
+  --app-expense-text: #be123c;
+  --app-expense-soft: rgba(244, 63, 94, 0.10);
+  --app-expense-border: rgba(244, 63, 94, 0.26);
+  --app-gradient-expense: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+
+  --app-savings: #0284c7;
+  --app-savings-text: #0369a1;
+  --app-savings-soft: rgba(14, 165, 233, 0.11);
+  --app-savings-border: rgba(14, 165, 233, 0.28);
+  --app-gradient-savings: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+
+  /* Status Semantic Colors */
+  --app-success: #059669;
+  --app-success-text: #047857;
+  --app-success-soft: rgba(16, 185, 129, 0.11);
+  --app-success-border: rgba(16, 185, 129, 0.28);
+
+  --app-warning: #d97706;
+  --app-warning-text: #b45309;
+  --app-warning-soft: rgba(245, 158, 11, 0.12);
+  --app-warning-border: rgba(245, 158, 11, 0.30);
+
+  --app-danger: #e11d48;
+  --app-danger-text: #be123c;
+  --app-danger-soft: rgba(244, 63, 94, 0.10);
+  --app-danger-border: rgba(244, 63, 94, 0.26);
+
+  --app-info: #2563eb;
+  --app-info-text: #1d4ed8;
+  --app-info-soft: rgba(59, 130, 246, 0.10);
+  --app-info-border: rgba(59, 130, 246, 0.26);
+
+  /* Elevation & Shadows */
+  --app-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  --app-shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.10), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --app-shadow-lg: 0 20px 44px -16px rgba(15, 23, 42, 0.16), 0 6px 14px -6px rgba(15, 23, 42, 0.08);
+  --app-shadow-glow: 0 10px 28px -8px rgba(79, 70, 229, 0.36);
+  --app-shadow-glass: 0 8px 32px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 0 rgba(255, 255, 255, 0.72);
+
+  /* Radii */
+  --app-radius-sm: 0.5rem;
+  --app-radius-md: 0.75rem;
+  --app-radius-lg: 1rem;
+  --app-radius-xl: 1.25rem;
+  --app-radius-2xl: 1.5rem;
+
+  /* Misc */
+  --app-skeleton-base: rgba(226, 232, 240, 0.85);
+  --app-skeleton-highlight: rgba(248, 250, 252, 0.95);
+  --app-overlay: rgba(15, 23, 42, 0.36);
+}
+
+@layer base {
+  html {
+    font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--app-bg);
+    background-image: var(--app-gradient-mesh);
+    background-attachment: fixed;
+    color: var(--app-text);
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+}
+
+@layer components {
+  /* Glassmorphism & Surfaces */
+  .ds-surface {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    box-shadow: var(--app-shadow-sm);
+  }
+
+  .ds-surface-elevated {
+    background-color: var(--app-surface-elevated);
+    border: 1px solid var(--app-border);
+    box-shadow: var(--app-shadow-md);
+  }
+
+  .ds-glass {
+    background-color: var(--app-surface-glass);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid var(--app-border-glass);
+    box-shadow: var(--app-shadow-glass);
+  }
+
+  .ds-glass-strong {
+    background-color: var(--app-surface-glass-strong);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid var(--app-border-glass);
+    box-shadow: var(--app-shadow-lg);
+  }
+
+  /* Typography Helpers */
+  .ds-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-gradient-text {
+    background-image: var(--app-gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Gradients */
+  .ds-bg-primary-gradient {
+    background-image: var(--app-gradient-primary);
+    color: var(--app-primary-contrast);
+  }
+
+  .ds-bg-accent-gradient {
+    background-image: var(--app-gradient-accent);
+    color: #ffffff;
+  }
+
+  .ds-bg-income-gradient {
+    background-image: var(--app-gradient-income);
+    color: #ffffff;
+  }
+
+  .ds-bg-expense-gradient {
+    background-image: var(--app-gradient-expense);
+    color: #ffffff;
+  }
+
+  .ds-bg-savings-gradient {
+    background-image: var(--app-gradient-savings);
+    color: #ffffff;
+  }
+
+  .ds-mesh-bg {
+    background-color: var(--app-bg);
+    background-image: var(--app-gradient-mesh);
+  }
+
+  /* Interactions */
+  .ds-hover-lift {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
+  }
+
+  .ds-hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--app-shadow-md);
+    border-color: var(--app-border-strong);
+  }
+
+  /* Real-time Cursor Spotlight & Depth System (GPU accelerated, zero layout shift) */
+  .ds-cursor-card {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ds-cursor-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: var(--glow-opacity, 0);
+    transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 50%),
+      var(--app-primary-soft),
+      transparent 68%
+    );
+  }
+
+  .ds-cursor-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    opacity: var(--glow-opacity, 0);
+    transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      var(--app-primary),
+      transparent 70%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+
+  .ds-cursor-tilt {
+    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
+    will-change: transform;
+  }
+
+  .ds-cursor-tilt:hover {
+    box-shadow: var(--app-shadow-md);
+    border-color: var(--app-border-strong);
+  }
+
+  .ds-cursor-btn {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .ds-cursor-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: var(--glow-opacity, 0);
+    transition: opacity 0.25s ease;
+    background: radial-gradient(
+      140px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.26),
+      transparent 70%
+    );
+  }
+
+  .ds-cursor-btn > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .ds-cursor-nav {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .ds-cursor-nav::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: var(--glow-opacity, 0);
+    transition: opacity 0.24s ease;
+    background: radial-gradient(
+      160px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.14),
+      transparent 70%
+    );
+  }
+
+  .ds-cursor-aura {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: var(--aura-opacity, 0);
+    transition: opacity 0.4s ease;
+    background: radial-gradient(
+      560px circle at var(--aura-x, 50vw) var(--aura-y, 50vh),
+      var(--app-primary-soft),
+      transparent 70%
+    );
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .ds-cursor-card::before,
+    .ds-cursor-card::after,
+    .ds-cursor-btn::before,
+    .ds-cursor-nav::before,
+    .ds-cursor-aura {
+      display: none !important;
+    }
+
+    .ds-cursor-tilt {
+      transform: none !important;
+      will-change: auto;
+    }
+
+    .ds-cursor-card:active,
+    .ds-cursor-btn:active {
+      transform: scale(0.985);
+      transition: transform 0.12s ease;
+    }
+  }
+
+  .ds-focus-ring:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--app-ring);
+    border-color: var(--app-primary);
+  }
+
+  /* Loading Skeleton */
+  .ds-shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--app-skeleton-base) 25%,
+      var(--app-skeleton-highlight) 50%,
+      var(--app-skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+
+  /* Refined Scrollbar */
+  .ds-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--app-border-strong) transparent;
+  }
+
+  .ds-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .ds-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .ds-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--app-border-strong);
+    border-radius: 9999px;
+  }
+
+  .ds-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: var(--app-text-subtle);
+  }
+
+  /* Backward-compatible animate-in shim (for existing modals before page migration) */
+  .animate-in {
+    animation: scale-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* ============================================================================
+ * Backward-compatible theme bridge for legacy pages not yet migrated to .ds-*
+ * Excludes elements marked with [data-ds] or inside [data-auth-surface] so the
+ * new Design System components stay crisp and controllable.
+ * ============================================================================ */
+html[data-app-theme] :where(.bg-white):not([data-ds]):not([data-ds] *) {
+  background-color: var(--app-surface);
+}
+
+html[data-app-theme] :where(.bg-slate-50, .bg-slate-100, .bg-slate-50\/40):not([data-ds]):not([data-ds] *) {
+  background-color: var(--app-surface-soft);
+}
+
+html[data-app-theme] :where(.text-slate-900, .text-slate-800, .text-slate-700):not([data-ds]):not([data-ds] *) {
+  color: var(--app-text);
+}
+
+html[data-app-theme] :where(.text-slate-600, .text-slate-500, .text-slate-400):not([data-ds]):not([data-ds] *) {
+  color: var(--app-text-muted);
+}
+
+html[data-app-theme] :where(.border-slate-100, .border-slate-200, .border-slate-300):not([data-ds]):not([data-ds] *) {
+  border-color: var(--app-border);
+}
+
+html[data-app-theme] :where(.ring-slate-100, .ring-slate-200):not([data-ds]):not([data-ds] *) {
+  --tw-ring-color: var(--app-border);
+}
+
+html[data-app-theme] :where(input, select, textarea):not([data-ds]):not([data-ds] *):not([data-auth-surface] *) {
+  background-color: var(--app-surface);
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+html[data-app-theme]
+  :where(button[class*='bg-gradient-to-r'], button[class*='bg-indigo-600'], button[class*='bg-slate-900']):not(
+    [data-ds]
+  ):not([data-ds] *):not([data-auth-surface] *) {
+  background-image: var(--app-gradient-primary);
+  color: var(--app-primary-contrast);
+}
+
+html[data-app-theme]
+  :where(.from-indigo-600, .via-violet-600, .to-violet-600, .to-fuchsia-600):not([data-ds]):not([data-ds] *) {
+  --tw-gradient-from: var(--app-primary) var(--tw-gradient-from-position);
+  --tw-gradient-to: var(--app-primary-2) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--app-primary-2) var(--tw-gradient-to-position);
+}
+
+/* Dark theme readability improvements for legacy semantic soft backgrounds */
+html.dark :where(.bg-emerald-50):not([data-ds]) {
+  background-color: var(--app-income-soft);
+}
+html.dark :where(.bg-rose-50, .bg-red-50):not([data-ds]) {
+  background-color: var(--app-expense-soft);
+}
+html.dark :where(.bg-amber-50, .bg-yellow-50):not([data-ds]) {
+  background-color: var(--app-warning-soft);
+}
+html.dark :where(.bg-sky-50, .bg-blue-50):not([data-ds]) {
+  background-color: var(--app-info-soft);
+}
+html.dark :where(.bg-indigo-50, .bg-violet-50):not([data-ds]) {
+  background-color: var(--app-primary-soft);
+}
+html.dark :where(.border-emerald-200):not([data-ds]) {
+  border-color: var(--app-income-border);
+}
+html.dark :where(.border-rose-200, .border-red-200):not([data-ds]) {
+  border-color: var(--app-expense-border);
+}
+html.dark :where(.border-amber-200, .border-yellow-200):not([data-ds]) {
+  border-color: var(--app-warning-border);
+}
+html.dark :where(.border-sky-200, .border-blue-200):not([data-ds]) {
+  border-color: var(--app-info-border);
+}
+html.dark :where(.border-indigo-100, .border-indigo-200):not([data-ds]) {
+  border-color: var(--app-primary-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
