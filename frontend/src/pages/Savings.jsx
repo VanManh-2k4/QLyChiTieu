@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit2,
+  Lightbulb,
   PiggyBank,
   Plus,
   Target,
@@ -12,7 +13,18 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import api from '../services/api.js';
+import { REPORT_COLORS, formatAxisCompact } from '../components/reports/reportHelpers.js';
 import {
   formatNumberInput,
   formatVND,
@@ -28,6 +40,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ChartTooltip,
   EmptyState,
   Input,
   KpiCard,
@@ -91,6 +104,7 @@ export function Savings() {
   // Goals state
   const [goals, setGoals] = useState([]);
   const [goalDashboard, setGoalDashboard] = useState(null);
+  const [goalAnalysis, setGoalAnalysis] = useState(null);
   const [selectedGoal, setSelectedGoal] = useState(null);
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [showTransactionModal, setShowTransactionModal] = useState(false);
@@ -129,13 +143,15 @@ export function Savings() {
   const loadGoals = async () => {
     setLoading(true);
     try {
-      const [g, d] = await Promise.all([
+      const [g, d, a] = await Promise.all([
         api.get('/goals', { params: { status: goalStatusFilter } }),
         api.get('/goals/dashboard'),
+        api.get('/reports/goal-analysis').catch(() => ({ data: null })),
       ]);
       const freshGoals = g.data || [];
       setGoals(freshGoals);
       setGoalDashboard(d.data || null);
+      setGoalAnalysis(a?.data || null);
       return freshGoals;
     } catch (ex) {
       console.error('Error loading goals:', ex);
@@ -1069,6 +1085,52 @@ export function Savings() {
                             </p>
                           )}
                       </div>
+
+                      {(() => {
+                        const analysisItem = (goalAnalysis?.goals || []).find(
+                          (ag) => ag.id === goal.id
+                        );
+                        if (!analysisItem || isCompleted) return null;
+                        return (
+                          <div className="mt-3 space-y-1.5 rounded-xl border border-app-border bg-app-soft/60 p-3 text-xs">
+                            <div className="flex justify-between">
+                              <span className="text-app-muted">Tốc độ hiện tại:</span>
+                              <span className="font-semibold ds-tabular text-app-text">
+                                {formatVND(analysisItem.dailySavingsRate)}/ngày
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-app-muted">Cần tiết kiệm:</span>
+                              <span
+                                className="font-semibold ds-tabular"
+                                style={{
+                                  color: analysisItem.onTrack
+                                    ? 'var(--app-income-text)'
+                                    : 'var(--app-expense-text)',
+                                }}
+                              >
+                                {formatVND(analysisItem.requiredDailyRate)}/ngày
+                              </span>
+                            </div>
+                            {analysisItem.estimatedCompletionDate && (
+                              <div className="flex justify-between">
+                                <span className="text-app-muted">Dự kiến hoàn thành:</span>
+                                <span className="font-semibold ds-tabular text-app-text">
+                                  {new Date(analysisItem.estimatedCompletionDate).toLocaleDateString('vi-VN')}
+                                </span>
+                              </div>
+                            )}
+                            {!analysisItem.onTrack && (
+                              <p
+                                className="pt-1 font-semibold"
+                                style={{ color: 'var(--app-warning-text)' }}
+                              >
+                                Cần tăng tốc độ tiết kiệm để đạt mục tiêu đúng hạn.
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {goalStatusFilter === 'active' && (
@@ -1102,6 +1164,125 @@ export function Savings() {
               })}
             </div>
           )}
+
+          {goalAnalysis && (() => {
+            const goalsWithHistory = (goalAnalysis.goals || []).filter(
+              (g) => g.historicalProgress && g.historicalProgress.length > 0
+            );
+            const mergedHistoryMap = new Map();
+            goalsWithHistory.forEach((goal) => {
+              goal.historicalProgress.forEach((hp) => {
+                const existing = mergedHistoryMap.get(hp.label) || { label: hp.label };
+                existing[`goal_${goal.id}`] = hp.amount;
+                mergedHistoryMap.set(hp.label, existing);
+              });
+            });
+            const mergedHistoryData = Array.from(mergedHistoryMap.values());
+
+            return (
+              <div className="space-y-6">
+                {(goalAnalysis.insights || []).length > 0 && (
+                  <Card variant="glass">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                        style={{
+                          backgroundColor: 'var(--app-warning-soft)',
+                          borderColor: 'var(--app-warning-border)',
+                          color: 'var(--app-warning)',
+                        }}
+                      >
+                        <Lightbulb className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <h3 className="text-section-title text-app-text">Phân tích mục tiêu</h3>
+                        {goalAnalysis.insights.map((insight, index) => (
+                          <p key={index} className="text-sm text-app-text-secondary">
+                            • {insight.message}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+                )}
+
+                {(goalAnalysis.recommendations || []).length > 0 && (
+                  <Card variant="glass">
+                    <CardHeader bordered>
+                      <div>
+                        <CardTitle>Gợi ý ưu tiên</CardTitle>
+                        <CardDescription>Các mục tiêu cần chú ý nhất</CardDescription>
+                      </div>
+                    </CardHeader>
+                    <div className="space-y-2.5">
+                      {goalAnalysis.recommendations.map((rec, index) => (
+                        <div
+                          key={index}
+                          className="flex items-start gap-3 rounded-xl border p-3.5"
+                          style={{
+                            backgroundColor: 'var(--app-primary-soft)',
+                            borderColor: 'var(--app-primary-border)',
+                          }}
+                        >
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ds-bg-primary-gradient text-xs font-bold text-white">
+                            {index + 1}
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-app-text">{rec.goalName}</p>
+                            <p className="text-xs text-app-text-secondary">{rec.message}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+
+                {mergedHistoryData.length > 0 && (
+                  <Card variant="glass">
+                    <CardHeader bordered>
+                      <div>
+                        <CardTitle>Lịch sử tiến độ</CardTitle>
+                        <CardDescription>Tiến độ tiết kiệm 6 tháng gần nhất</CardDescription>
+                      </div>
+                    </CardHeader>
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={mergedHistoryData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--app-border)" vertical={false} />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fontSize: 12, fill: 'var(--app-text-muted)' }}
+                            tickLine={false}
+                            axisLine={{ stroke: 'var(--app-border)' }}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 12, fill: 'var(--app-text-muted)' }}
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={formatAxisCompact}
+                          />
+                          <Tooltip content={<ChartTooltip valueFormatter={formatVND} />} />
+                          <Legend />
+                          {goalsWithHistory.map((goal, index) => (
+                            <Line
+                              key={goal.id}
+                              type="monotone"
+                              dataKey={`goal_${goal.id}`}
+                              stroke={REPORT_COLORS[index % REPORT_COLORS.length]}
+                              strokeWidth={2.5}
+                              name={goal.name}
+                              dot={{ r: 3 }}
+                              connectNulls
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </Card>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Goal Detail View */}
           {selectedGoal && (

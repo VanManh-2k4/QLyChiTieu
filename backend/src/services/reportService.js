@@ -2,6 +2,10 @@ import * as transactionRepository from '../repositories/transactionRepository.js
 import * as categoryRepository from '../repositories/categoryRepository.js';
 import * as budgetRepository from '../repositories/budgetRepository.js';
 
+function isRealIncome(t) {
+  return t.type === 'income' && String(t.categoryName || '').trim().toLowerCase() !== 'tiền hoàn';
+}
+
 function getWeekNumber(date) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -66,7 +70,7 @@ export function getMonthlyReport(userId, year, month) {
   // Calculate income for the same period
   const incomeFiltered = rows.filter((t) => {
     const date = new Date(t.date);
-    return t.type === 'income' && date.getFullYear() === year && date.getMonth() + 1 === month;
+    return isRealIncome(t) && date.getFullYear() === year && date.getMonth() + 1 === month;
   });
   const totalIncome = incomeFiltered.reduce((sum, t) => sum + Number(t.amount), 0);
   
@@ -267,7 +271,7 @@ export function analyzeTrends(userId, periodType, periods) {
       });
     }
 
-    const income = filtered.filter((t) => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
+    const income = filtered.filter(isRealIncome).reduce((sum, t) => sum + Number(t.amount), 0);
     const expense = filtered.filter((t) => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0);
     const savings = income - expense;
     const savingsRate = income > 0 ? ((savings / income) * 100) : 0;
@@ -394,7 +398,7 @@ export function analyzeTrends(userId, periodType, periods) {
     });
     
     const lastYearExpense = lastYearFiltered.filter((t) => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0);
-    const lastYearIncome = lastYearFiltered.filter((t) => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
+    const lastYearIncome = lastYearFiltered.filter(isRealIncome).reduce((sum, t) => sum + Number(t.amount), 0);
     
     if (lastYearExpense > 0) {
       yoyComparison.push({
@@ -509,10 +513,10 @@ export function analyzeTrends(userId, periodType, periods) {
     const lastPeriod = reports[reports.length - 1];
     const prevPeriod = reports[reports.length - 2];
     
-    if (lastPeriod.expense > prevPeriod.expense * 1.2) {
-      insights.push(`Chi tiêu tăng ${(lastPeriod.expense / prevPeriod.expense - 1).toFixed(1)}% so với kỳ trước. Cần kiểm soát chi tiêu.`);
-    } else if (lastPeriod.expense < prevPeriod.expense * 0.8) {
-      insights.push(`Chi tiêu giảm ${(1 - lastPeriod.expense / prevPeriod.expense).toFixed(1)}% so với kỳ trước. Tuyệt vời!`);
+    if (prevPeriod.expense > 0 && lastPeriod.expense > prevPeriod.expense * 1.2) {
+      insights.push(`Chi tiêu tăng ${((lastPeriod.expense / prevPeriod.expense - 1) * 100).toFixed(1)}% so với kỳ trước. Cần kiểm soát chi tiêu.`);
+    } else if (prevPeriod.expense > 0 && lastPeriod.expense < prevPeriod.expense * 0.8) {
+      insights.push(`Chi tiêu giảm ${((1 - lastPeriod.expense / prevPeriod.expense) * 100).toFixed(1)}% so với kỳ trước. Tuyệt vời!`);
     }
 
     if (lastPeriod.savingsRate < 10 && avgSavingsRate < 10) {
@@ -1657,7 +1661,7 @@ export function getMonthlySummary(userId, year, month) {
   });
 
   const income = filtered
-    .filter((t) => t.type === 'income')
+    .filter(isRealIncome)
     .reduce((sum, t) => sum + Number(t.amount), 0);
   
   const expense = filtered
@@ -1714,7 +1718,7 @@ export function getMonthlySummary(userId, year, month) {
     return date.getFullYear() === prevYear && date.getMonth() + 1 === prevMonth;
   });
   const prevMonthIncome = prevMonthFiltered
-    .filter((t) => t.type === 'income')
+    .filter(isRealIncome)
     .reduce((sum, t) => sum + Number(t.amount), 0);
   const prevMonthExpense = prevMonthFiltered
     .filter((t) => t.type === 'expense')
@@ -1740,7 +1744,7 @@ export function getMonthlySummary(userId, year, month) {
     return date.getFullYear() === lastYear && date.getMonth() + 1 === month;
   });
   const lastYearIncome = lastYearFiltered
-    .filter((t) => t.type === 'income')
+    .filter(isRealIncome)
     .reduce((sum, t) => sum + Number(t.amount), 0);
   const lastYearExpense = lastYearFiltered
     .filter((t) => t.type === 'expense')
@@ -1880,7 +1884,7 @@ export function analyzeSpendingPatterns(userId, year, month) {
     patterns.push('Bạn chi tiêu nhiều hơn vào nửa đầu tháng. Hãy cân nhắc phân bổ chi tiêu đều hơn.');
   }
 
-  const highestSpendingDay = dailyData.sort((a, b) => b.amount - a.amount)[0];
+  const highestSpendingDay = [...dailyData].sort((a, b) => b.amount - a.amount)[0];
   if (highestSpendingDay && highestSpendingDay.amount > 0) {
     patterns.push(`Ngày chi tiêu nhiều nhất là ngày ${highestSpendingDay.day} với ${highestSpendingDay.amount.toLocaleString('vi-VN')}đ`);
   }
@@ -1902,7 +1906,7 @@ export function trackGoals(userId, year, month) {
   });
 
   const income = filtered
-    .filter((t) => t.type === 'income')
+    .filter(isRealIncome)
     .reduce((sum, t) => sum + Number(t.amount), 0);
   
   const expense = filtered
@@ -1923,7 +1927,7 @@ export function trackGoals(userId, year, month) {
       return date.getFullYear() === prevYear && date.getMonth() + 1 === prevMonth;
     });
     const prevIncome = prevFiltered
-      .filter((t) => t.type === 'income')
+      .filter(isRealIncome)
       .reduce((sum, t) => sum + Number(t.amount), 0);
     const prevExpense = prevFiltered
       .filter((t) => t.type === 'expense')
@@ -1937,6 +1941,13 @@ export function trackGoals(userId, year, month) {
     ? previousMonthsData.reduce((sum, d) => sum + d.savingsRate, 0) / previousMonthsData.length
     : 0;
 
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const dailyAvgExpense = daysInMonth > 0 ? expense / daysInMonth : 0;
+  const expenseTx = filtered.filter((t) => t.type === 'expense');
+  const notedExpenseRate = expenseTx.length > 0
+    ? (expenseTx.filter((t) => t.note && t.note.trim() !== '').length / expenseTx.length) * 100
+    : 0;
+
   // Financial Habits/KPIs (reframed from "goals")
   const habits = [
     {
@@ -1946,7 +1957,7 @@ export function trackGoals(userId, year, month) {
       current: Number(savingsRate),
       unit: '%',
       achieved: Number(savingsRate) >= 20,
-      progress: Math.min(Number(savingsRate) / 20 * 100, 100),
+      progress: Math.min(Math.max(Number(savingsRate), 0) / 20 * 100, 100),
       trend: avgSavingsRate >= 20 ? 'Tốt' : avgSavingsRate >= 10 ? 'Trung bình' : 'Cần cải thiện',
       advice: avgSavingsRate < 20 ? 'Cố gắng tiết kiệm ít nhất 20% thu nhập mỗi tháng' : 'Duy trì thói quen tiết kiệm tốt',
       icon: '💰',
@@ -1955,24 +1966,24 @@ export function trackGoals(userId, year, month) {
       name: 'Chi tiêu hàng ngày',
       description: 'Chi tiêu trung bình mỗi ngày',
       target: 2000000,
-      current: expense / new Date(year, month, 0).getDate(),
+      current: dailyAvgExpense,
       unit: 'đ/ngày',
-      achieved: expense / new Date(year, month, 0).getDate() <= 2000000,
-      progress: Math.min((2000000 / (expense / new Date(year, month, 0).getDate())) * 100, 100),
-      trend: expense / new Date(year, month, 0).getDate() <= 2000000 ? 'Trong tầm kiểm soát' : 'Vượt ngân sách',
-      advice: expense / new Date(year, month, 0).getDate() > 2000000 ? 'Giảm chi tiêu hàng ngày xuống dưới 2 triệu' : 'Duy trì mức chi tiêu hiện tại',
+      achieved: dailyAvgExpense <= 2000000,
+      progress: dailyAvgExpense > 0 ? Math.min((2000000 / dailyAvgExpense) * 100, 100) : 100,
+      trend: dailyAvgExpense <= 2000000 ? 'Trong tầm kiểm soát' : 'Vượt ngân sách',
+      advice: dailyAvgExpense > 2000000 ? 'Giảm chi tiêu hàng ngày xuống dưới 2 triệu' : 'Duy trì mức chi tiêu hiện tại',
       icon: '📅',
     },
     {
       name: 'Ghi chú giao dịch',
       description: 'Tỷ lệ giao dịch có ghi chú',
       target: 80,
-      current: filtered.filter((t) => t.type === 'expense' && t.note && t.note.trim() !== '').length / filtered.filter((t) => t.type === 'expense').length * 100,
+      current: notedExpenseRate,
       unit: '%',
-      achieved: filtered.filter((t) => t.type === 'expense' && t.note && t.note.trim() !== '').length / filtered.filter((t) => t.type === 'expense').length * 100 >= 80,
-      progress: Math.min((filtered.filter((t) => t.type === 'expense' && t.note && t.note.trim() !== '').length / filtered.filter((t) => t.type === 'expense').length * 100 / 80) * 100, 100),
-      trend: filtered.filter((t) => t.type === 'expense' && t.note && t.note.trim() !== '').length / filtered.filter((t) => t.type === 'expense').length * 100 >= 80 ? 'Tốt' : 'Cần cải thiện',
-      advice: filtered.filter((t) => t.type === 'expense' && t.note && t.note.trim() !== '').length / filtered.filter((t) => t.type === 'expense').length * 100 < 80 ? 'Thêm ghi chú cho giao dịch để theo dõi tốt hơn' : 'Tiếp tục ghi chú cho giao dịch',
+      achieved: notedExpenseRate >= 80,
+      progress: Math.min((notedExpenseRate / 80) * 100, 100),
+      trend: notedExpenseRate >= 80 ? 'Tốt' : 'Cần cải thiện',
+      advice: notedExpenseRate < 80 ? 'Thêm ghi chú cho giao dịch để theo dõi tốt hơn' : 'Tiếp tục ghi chú cho giao dịch',
       icon: '📝',
     },
   ];
@@ -2056,7 +2067,7 @@ export function detectAnomalies(userId, year, month) {
   const dailyAverage = totalExpense / new Date(year, month, 0).getDate();
 
   filtered.forEach((t) => {
-    if (Number(t.amount) > dailyAverage * 5) {
+    if (dailyAverage > 0 && Number(t.amount) > dailyAverage * 5) {
       anomalies.push({
         type: 'extreme_daily_spend',
         severity: 'high',
@@ -2065,7 +2076,7 @@ export function detectAnomalies(userId, year, month) {
         note: t.note,
         date: t.date,
         categoryName: categoryMap.get(t.categoryId) || 'Unknown',
-        message: `Giao dịch cực lớn: ${t.amount.toLocaleString('vi-VN')}đ (gấp ${ (t.amount / dailyAverage).toFixed(1) } lần trung bình ngày)`,
+        message: `Giao dịch cực lớn: ${t.amount.toLocaleString('vi-VN')}đ (gấp ${(t.amount / dailyAverage).toFixed(1)} lần trung bình ngày)`,
       });
     }
   });

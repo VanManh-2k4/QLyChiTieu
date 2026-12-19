@@ -1,25 +1,21 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Lightbulb, PiggyBank, Target, TrendingUp } from 'lucide-react';
+import { BarChart3, Lightbulb, TrendingUp } from 'lucide-react';
 import api from '../services/api.js';
 import { useRealtime } from '../hooks/useRealtime.jsx';
 import { PageHeader, Tabs } from '../components/ui/index.js';
-import { TrendsTab } from '../components/reports/TrendsTab.jsx';
-import { SummaryTab } from '../components/reports/SummaryTab.jsx';
-import { GoalsTab } from '../components/reports/GoalsTab.jsx';
-import { BudgetCompareTab } from '../components/reports/BudgetCompareTab.jsx';
+import { TrendsSummaryTab } from '../components/reports/TrendsSummaryTab.jsx';
+import { HabitsAnomaliesTab } from '../components/reports/HabitsAnomaliesTab.jsx';
 import { SavingsTab } from '../components/reports/SavingsTab.jsx';
 import { SuggestionAnalysisModal } from '../components/reports/SuggestionAnalysisModal.jsx';
 
 const REPORT_TABS = [
-  { value: 'trends', label: 'Xu hướng', icon: TrendingUp },
-  { value: 'summary', label: 'Tổng kết', icon: BarChart3 },
-  { value: 'goals', label: 'Mục tiêu', icon: Target },
-  { value: 'budget', label: 'Ngân sách', icon: PiggyBank },
+  { value: 'overview', label: 'Tổng quan & Xu hướng', icon: TrendingUp },
+  { value: 'habits', label: 'Thói quen & Bất thường', icon: BarChart3 },
   { value: 'savings', label: 'Gợi ý tiết kiệm', icon: Lightbulb },
 ];
 
 export function Reports() {
-  const [activeTab, setActiveTab] = useState('trends');
+  const [activeTab, setActiveTab] = useState('overview');
   const [trendPeriodType, setTrendPeriodType] = useState('month');
   const [trendPeriodCount, setTrendPeriodCount] = useState(6);
   const [year, setYear] = useState(new Date().getFullYear());
@@ -27,43 +23,71 @@ export function Reports() {
   const [quarter] = useState(1);
 
   const [trendData, setTrendData] = useState(null);
-  const [savingsData, setSavingsData] = useState(null);
-  const [budgetCompareData, setBudgetCompareData] = useState(null);
   const [monthlySummaryData, setMonthlySummaryData] = useState(null);
-  const [goalsData, setGoalsData] = useState(null);
+  const [savingsData, setSavingsData] = useState(null);
+  const [anomaliesData, setAnomaliesData] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const [categoryTransactions, setCategoryTransactions] = useState(null);
-  const [loadingTransactions, setLoadingTransactions] = useState(false);
   const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
   const [analysisModalData, setAnalysisModalData] = useState(null);
+  const [categoryTransactions, setCategoryTransactions] = useState(null);
+  const [loadingTransactions, setLoadingTransactions] = useState(false);
 
-  const loadTrends = async () => {
+  const buildPeriods = () => {
+    const periods = [];
+    const currentQuarter = Math.ceil(month / 3);
+    for (let i = trendPeriodCount - 1; i >= 0; i--) {
+      if (trendPeriodType === 'month') {
+        const d = new Date(year, month - 1 - i, 1);
+        periods.push({ year: d.getFullYear(), month: d.getMonth() + 1 });
+      } else if (trendPeriodType === 'quarter') {
+        const totalQuarters = year * 4 + (currentQuarter - 1) - i;
+        const qYear = Math.floor(totalQuarters / 4);
+        const qNum = ((totalQuarters % 4) + 4) % 4 + 1;
+        periods.push({ year: qYear, quarter: qNum });
+      } else {
+        periods.push({ year: year - i });
+      }
+    }
+    return periods;
+  };
+
+  const loadOverview = async () => {
     setLoading(true);
     try {
-      const periods = [];
-      const currentQuarter = Math.ceil(month / 3);
-      for (let i = trendPeriodCount - 1; i >= 0; i--) {
-        if (trendPeriodType === 'month') {
-          const d = new Date(year, month - 1 - i, 1);
-          periods.push({ year: d.getFullYear(), month: d.getMonth() + 1 });
-        } else if (trendPeriodType === 'quarter') {
-          const totalQuarters = year * 4 + (currentQuarter - 1) - i;
-          const qYear = Math.floor(totalQuarters / 4);
-          const qNum = ((totalQuarters % 4) + 4) % 4 + 1;
-          periods.push({ year: qYear, quarter: qNum });
-        } else {
-          periods.push({ year: year - i });
-        }
-      }
-      const res = await api.post('/reports/trends', {
-        periodType: trendPeriodType,
-        periods,
-      });
-      setTrendData(res.data);
+      const [trendsRes, summaryRes] = await Promise.all([
+        api.post('/reports/trends', {
+          periodType: trendPeriodType,
+          periods: buildPeriods(),
+        }),
+        api.get('/reports/monthly-summary', { params: { year, month } }),
+      ]);
+      setTrendData(trendsRes.data);
+      setMonthlySummaryData(summaryRes.data);
     } catch (err) {
-      console.error('Error loading trends:', err);
+      console.error('Error loading overview report:', err);
       setTrendData(null);
+      setMonthlySummaryData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadHabits = async () => {
+    setLoading(true);
+    try {
+      const period = { year, month, quarter };
+      const [summaryRes, savingsRes, anomaliesRes] = await Promise.all([
+        api.get('/reports/monthly-summary', { params: { year, month } }),
+        api.post('/reports/savings', { periodType: 'month', period }),
+        api.get('/reports/anomalies', { params: { year, month } }),
+      ]);
+      setMonthlySummaryData(summaryRes.data);
+      setSavingsData(savingsRes.data);
+      setAnomaliesData(anomaliesRes.data);
+    } catch (err) {
+      console.error('Error loading habits & anomalies:', err);
+      setAnomaliesData(null);
     } finally {
       setLoading(false);
     }
@@ -78,45 +102,6 @@ export function Reports() {
     } catch (err) {
       console.error('Error loading savings:', err);
       setSavingsData(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadBudgetCompare = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/reports/budget-compare', { params: { year, month } });
-      setBudgetCompareData(res.data);
-    } catch (err) {
-      console.error('Error loading budget compare:', err);
-      setBudgetCompareData(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadMonthlySummary = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/reports/monthly-summary', { params: { year, month } });
-      setMonthlySummaryData(res.data);
-    } catch (err) {
-      console.error('Error loading monthly summary:', err);
-      setMonthlySummaryData(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadGoals = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/reports/goal-analysis');
-      setGoalsData(res.data);
-    } catch (err) {
-      console.error('Error loading goal analysis:', err);
-      setGoalsData(null);
     } finally {
       setLoading(false);
     }
@@ -149,34 +134,30 @@ export function Reports() {
     }
   };
 
+  const refreshActiveTab = () => {
+    if (activeTab === 'overview') loadOverview();
+    else if (activeTab === 'habits') loadHabits();
+    else if (activeTab === 'savings') loadSavings();
+  };
+
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) {
       window.location.href = '/login';
       return;
     }
-    if (activeTab === 'trends') loadTrends();
-    else if (activeTab === 'savings') loadSavings();
-    else if (activeTab === 'budget') loadBudgetCompare();
-    else if (activeTab === 'summary') loadMonthlySummary();
-    else if (activeTab === 'goals') loadGoals();
+    refreshActiveTab();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, trendPeriodType, trendPeriodCount, year, month, quarter]);
 
-  useRealtime(['reports', 'transactions', 'budgets', 'goals', 'savings'], () => {
-    if (activeTab === 'trends') loadTrends();
-    else if (activeTab === 'savings') loadSavings();
-    else if (activeTab === 'budget') loadBudgetCompare();
-    else if (activeTab === 'summary') loadMonthlySummary();
-    else if (activeTab === 'goals') loadGoals();
-  });
+  useRealtime(['reports', 'transactions', 'budgets', 'goals', 'savings'], refreshActiveTab);
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Phân tích chuyên sâu"
         title="Báo cáo & Phân tích chi tiêu"
-        description="So sánh thu chi đa kỳ, đánh giá sức khỏe tài chính và nhận gợi ý tối ưu ngân sách."
+        description="Theo dõi xu hướng đa kỳ, thói quen chi tiêu, phát hiện bất thường và nhận gợi ý tiết kiệm."
       />
 
       <Tabs
@@ -186,38 +167,32 @@ export function Reports() {
         layoutId="reports-main-tabs"
       />
 
-      {activeTab === 'trends' && (
-        <TrendsTab
+      {activeTab === 'overview' && (
+        <TrendsSummaryTab
           trendPeriodType={trendPeriodType}
           setTrendPeriodType={setTrendPeriodType}
           trendPeriodCount={trendPeriodCount}
           setTrendPeriodCount={setTrendPeriodCount}
+          year={year}
+          setYear={setYear}
+          month={month}
+          setMonth={setMonth}
           loading={loading}
           trendData={trendData}
+          monthlySummaryData={monthlySummaryData}
         />
       )}
 
-      {activeTab === 'summary' && (
-        <SummaryTab
+      {activeTab === 'habits' && (
+        <HabitsAnomaliesTab
           year={year}
           setYear={setYear}
           month={month}
           setMonth={setMonth}
           loading={loading}
           monthlySummaryData={monthlySummaryData}
-        />
-      )}
-
-      {activeTab === 'goals' && <GoalsTab loading={loading} goalsData={goalsData} />}
-
-      {activeTab === 'budget' && (
-        <BudgetCompareTab
-          year={year}
-          setYear={setYear}
-          month={month}
-          setMonth={setMonth}
-          loading={loading}
-          budgetCompareData={budgetCompareData}
+          savingsData={savingsData}
+          anomaliesData={anomaliesData}
         />
       )}
 
