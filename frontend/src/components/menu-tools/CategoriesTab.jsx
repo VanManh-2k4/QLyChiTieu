@@ -74,7 +74,6 @@ export function CategoriesTab({
           <EmptyState
             icon={ListTree}
             title="Chưa có danh mục nào"
-            description="Thêm danh mục thu hoặc chi mới ở biểu mẫu phía trên."
           />
         ) : (
           categories.map((item) =>

@@ -55,10 +55,6 @@ function resolveDomains(url) {
   return [];
 }
 
-/**
- * Automatically broadcasts domain change events via SSE whenever an authenticated
- * mutation request (POST/PUT/PATCH/DELETE) succeeds.
- */
 export function realtimeMutationMiddleware(req, res, next) {
   if (!MUTATION_METHODS.has(req.method)) {
     return next();

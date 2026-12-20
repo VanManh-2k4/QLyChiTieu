@@ -54,9 +54,6 @@ export function Tooltip({
   );
 }
 
-/**
- * Reusable glass tooltip for Recharts visualizations.
- */
 export function ChartTooltip({ active, payload, label, valueFormatter, labelFormatter }) {
   if (!active || !payload || payload.length === 0) return null;
 

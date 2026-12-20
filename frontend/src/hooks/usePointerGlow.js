@@ -7,11 +7,6 @@ function canUsePointerGlow() {
   return finePointer && !reducedMotion;
 }
 
-/**
- * High-performance cursor tracking hook using requestAnimationFrame and CSS custom properties.
- * Updates --mx, --my, --glow-opacity (and optional --tilt-x / --tilt-y) directly on the DOM node
- * to achieve 60-120fps fluid light & depth effects with zero React re-renders.
- */
 export function usePointerGlow({
   tilt = false,
   maxTilt = 2.6,
@@ -46,8 +41,8 @@ export function usePointerGlow({
     el.style.setProperty('--glow-opacity', '1');
 
     if (tilt) {
-      const normX = (x / rect.width - 0.5) * 2; // -1 .. 1
-      const normY = (y / rect.height - 0.5) * 2; // -1 .. 1
+      const normX = (x / rect.width - 0.5) * 2;
+      const normY = (y / rect.height - 0.5) * 2;
       const rotateY = (normX * maxTilt).toFixed(2);
       const rotateX = (-normY * maxTilt).toFixed(2);
       el.style.setProperty('--tilt-x', `${rotateX}deg`);

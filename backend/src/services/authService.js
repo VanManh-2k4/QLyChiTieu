@@ -1,5 +1,4 @@
 import * as userRepository from '../repositories/userRepository.js';
-import * as walletRepository from '../repositories/walletRepository.js';
 import * as passwordResetRepository from '../repositories/passwordResetRepository.js';
 import * as backupCodeRepository from '../repositories/backupCodeRepository.js';
 import { hashPassword, comparePassword } from '../utils/password.js';
@@ -28,7 +27,6 @@ export function register({ name, email, password }) {
       role: 'user',
     });
   } catch (e) {
-    // Race-safe: in case UNIQUE(email) index is hit
     if (String(e?.message || '').includes('UNIQUE') || e?.code === 'SQLITE_CONSTRAINT_UNIQUE') {
       const err = new Error('Email đã được đăng ký');
       err.status = 409;
@@ -36,8 +34,6 @@ export function register({ name, email, password }) {
     }
     throw e;
   }
-  walletRepository.create({ userId: user.id, name: 'Ví chính', balance: 0 });
-  walletRepository.create({ userId: user.id, name: 'Ví tiền mặt', balance: 0 });
   const db = getDb();
   ensurePresetCategoriesForUser(db, user.id);
   const token = signToken({
@@ -138,7 +134,6 @@ export function forgotPassword({ email }) {
   const normalizedEmail = String(email).trim().toLowerCase();
   const user = userRepository.findByEmail(normalizedEmail);
 
-  // Always respond 200 to avoid email enumeration
   if (!user) return { ok: true };
 
   const token = randomToken(32);
@@ -146,7 +141,6 @@ export function forgotPassword({ email }) {
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
   passwordResetRepository.createReset({ userId: user.id, tokenHash, expiresAt });
 
-  // Production should email the token link; in dev we return the token for convenience
   if (config.nodeEnv !== 'production') {
     return { ok: true, devResetToken: token, expiresAt };
   }
@@ -275,9 +269,6 @@ export function twoFactorDisable(userId, { password, code, backupCode }) {
 }
 
 export function twoFactorLoginVerify({ twoFactorToken, code, backupCode }) {
-  // Keep service self-contained: verify JWT purpose by decoding via verifyToken would be better,
-  // but we reuse authMiddleware's verify elsewhere; here we validate minimal with jsonwebtoken.
-  // We'll use signToken/verifyToken in a small local import to avoid circular dependencies.
   // eslint-disable-next-line no-use-before-define
   const decoded = verifyPurposeToken(twoFactorToken, '2fa');
   const user = userRepository.findById(decoded.sub);
@@ -343,7 +334,6 @@ function verifySecondFactor(user, { code, backupCode }) {
 function generateBackupCodes(n) {
   const out = [];
   for (let i = 0; i < n; i++) {
-    // 10 chars, human-friendly-ish
     out.push(randomToken(8).slice(0, 10).toUpperCase());
   }
   return out;

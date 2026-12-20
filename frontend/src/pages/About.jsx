@@ -51,9 +51,8 @@ export function About() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Hệ thống"
         title="Giới thiệu Spendify"
-        description="Nền tảng quản lý tài chính cá nhân thông minh, trực quan và bảo mật."
+        description="Ứng dụng theo dõi thu chi, ngân sách và mục tiêu tiết kiệm."
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
             ← Quay lại
@@ -69,14 +68,12 @@ export function About() {
                 <Landmark className="h-6 w-6" />
               </div>
               <div>
-                <h2 className="text-section-title text-app-text">Tổng quan hệ thống</h2>
-                <p className="text-xs text-app-muted">Kiểm soát tài chính cá nhân toàn diện</p>
+                <h2 className="text-section-title text-app-text">Spendify</h2>
+                <p className="text-xs text-app-muted">Quản lý tài chính cá nhân</p>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-app-text-secondary">
-              <strong className="text-app-text">Spendify</strong> giúp bạn theo dõi thu nhập,
-              chi tiêu, quản lý nhiều ví, kiểm soát ngân sách theo danh mục, tích lũy quỹ
-              tiết kiệm và phân tích xu hướng tài chính cá nhân một cách khoa học.
+              Theo dõi thu chi hằng ngày, quản lý số dư nhiều ví, đặt hạn mức ngân sách theo danh mục và theo dõi tiến độ tiết kiệm.
             </p>
           </Card>
 

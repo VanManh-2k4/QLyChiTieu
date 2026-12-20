@@ -1,4 +1,3 @@
-// In-memory SSE client registry keyed by userId
 const clientsByUser = new Map();
 
 export function addRealtimeClient(userId, res) {

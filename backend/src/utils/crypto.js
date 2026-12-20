@@ -2,7 +2,6 @@ import crypto from 'crypto';
 import { config } from '../config/index.js';
 
 function keyFromConfig() {
-  // Derive a 32-byte key regardless of input length
   return crypto.createHash('sha256').update(String(config.twoFactorEncryptionKey)).digest();
 }
 

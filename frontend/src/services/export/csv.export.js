@@ -1,23 +1,6 @@
-/**
- * CSV Export Service
- * Handles CSV file generation and download
- * @module services/export/csv.export
- */
 
 import { validateExportData, formatVND, getScopeLabel } from './export.utils.js';
 
-/**
- * @typedef {Object} ExportData
- * @property {Object} analytics - Analytics data
- * @property {Array} transactions - Transaction array
- * @property {Object} range - Date range
- */
-
-/**
- * Escape CSV cell value
- * @param {string|number} value
- * @returns {string}
- */
 export function csvCell(value) {
   if (value === null || value === undefined) return '';
   const str = String(value);
@@ -27,30 +10,21 @@ export function csvCell(value) {
   return str;
 }
 
-/**
- * Generate CSV content from export data
- * @param {ExportData} data
- * @returns {string}
- * @throws {Error} If data validation fails
- */
 export function generateCsv(data) {
   try {
     validateExportData(data);
 
-    // Handle both array and object with rows property
     const transactions = Array.isArray(data.transactions) 
       ? data.transactions 
       : (data.transactions?.rows || []);
 
     const lines = [];
 
-    // Header
     lines.push('QLyChiTieu - Báo cáo tài chính');
     lines.push(`Phạm vi: ${getScopeLabel(data.range)}`);
     lines.push(`Thời gian xuất: ${new Date().toLocaleString('vi-VN')}`);
     lines.push('');
 
-    // Analytics Summary
     lines.push('=== TỔNG QUAN ===');
     lines.push(`Tổng thu,${formatVND(data.analytics.totalIncome || 0)}`);
     lines.push(`Tổng chi,${formatVND(data.analytics.totalExpense || 0)}`);
@@ -60,7 +34,6 @@ export function generateCsv(data) {
     lines.push(`Tỷ lệ chi,${data.analytics.expenseSharePct || 0}%`);
     lines.push('');
 
-    // Time Series
     if (data.analytics.timeSeries && Array.isArray(data.analytics.timeSeries) && data.analytics.timeSeries.length > 0) {
       lines.push('=== BIẾN ĐỘNG THEO KỲ ===');
       lines.push('Kỳ,Thu nhập,Chi tiêu');
@@ -70,7 +43,6 @@ export function generateCsv(data) {
       lines.push('');
     }
 
-    // Transaction List
     lines.push('=== DANH SÁCH GIAO DỊCH ===');
     lines.push('Thời gian,Ví,Danh mục,Loại,Số tiền,Ghi chú');
     
@@ -96,12 +68,6 @@ export function generateCsv(data) {
   }
 }
 
-/**
- * Download CSV file
- * @param {string} content
- * @param {string} filename
- * @throws {Error} If download fails
- */
 export function downloadCsv(content, filename = 'bao-cao-lychitieu.csv') {
   try {
     if (!content || typeof content !== 'string') {
@@ -122,7 +88,6 @@ export function downloadCsv(content, filename = 'bao-cao-lychitieu.csv') {
     document.body.appendChild(link);
     link.click();
     
-    // Clean up
     setTimeout(() => {
       document.body.removeChild(link);
       URL.revokeObjectURL(link.href);

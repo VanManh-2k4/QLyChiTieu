@@ -9,6 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatVND } from '../../utils/format.js';
+import { getCurrentYear, getMaxMonthForYear } from '../../utils/dateLimit.js';
 import {
   Badge,
   Card,
@@ -51,7 +52,7 @@ export function HabitsAnomaliesTab({
               label="Năm"
               type="number"
               min={2000}
-              max={2100}
+              max={getCurrentYear()}
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
             />
@@ -61,7 +62,7 @@ export function HabitsAnomaliesTab({
               label="Tháng"
               type="number"
               min={1}
-              max={12}
+              max={getMaxMonthForYear(year)}
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
             />
@@ -79,52 +80,66 @@ export function HabitsAnomaliesTab({
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Heatmap */}
-          {heatmap.length > 0 && (
-            <Card variant="glass">
-              <CardHeader bordered>
-                <div>
-                  <CardTitle>Bản đồ nhiệt chi tiêu theo ngày</CardTitle>
-                  <CardDescription>Mật độ chi tiêu từng ngày trong tháng {month}/{year}</CardDescription>
+          {heatmap.length > 0 && (() => {
+            const firstWeekdayOffset = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+            return (
+              <Card variant="glass">
+                <CardHeader bordered>
+                  <div>
+                    <CardTitle>Bản đồ nhiệt chi tiêu theo ngày</CardTitle>
+                    <CardDescription>
+                      Mật độ chi tiêu theo lịch thực tế tháng {month}/{year}
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <div className="mb-2 grid grid-cols-7 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-app-muted">
+                  <span>T2</span>
+                  <span>T3</span>
+                  <span>T4</span>
+                  <span>T5</span>
+                  <span>T6</span>
+                  <span>T7</span>
+                  <span>CN</span>
                 </div>
-              </CardHeader>
-              <div className="grid grid-cols-7 gap-2">
-                {heatmap.map((day) => {
-                  const intensity = maxHeatmap > 0 ? day.amount / maxHeatmap : 0;
-                  const opacity =
-                    day.amount <= 0 ? 0.08 : Math.min(0.18 + intensity * 0.68, 0.86);
+                <div className="grid grid-cols-7 gap-2">
+                  {Array.from({ length: firstWeekdayOffset }).map((_, idx) => (
+                    <div key={`empty-${idx}`} className="rounded-xl p-2" />
+                  ))}
+                  {heatmap.map((day) => {
+                    const intensity = maxHeatmap > 0 ? day.amount / maxHeatmap : 0;
+                    const opacity =
+                      day.amount <= 0 ? 0.08 : Math.min(0.18 + intensity * 0.68, 0.86);
 
-                  return (
-                    <div
-                      key={day.day}
-                      title={`Ngày ${day.day}: ${formatVND(day.amount)} (${day.count} giao dịch)`}
-                      className="rounded-xl border border-app-border p-2 text-center transition-transform hover:scale-[1.03]"
-                      style={{
-                        backgroundColor:
-                          day.amount > 0
-                            ? `rgba(16, 185, 129, ${opacity})`
-                            : 'var(--app-surface-soft)',
-                      }}
-                    >
-                      <p className="text-xs font-bold ds-tabular text-app-text">{day.day}</p>
-                      <p className="mt-0.5 truncate text-[10px] font-medium ds-tabular text-app-text-secondary">
-                        {day.amount > 0 ? formatVND(day.amount) : '—'}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
+                    return (
+                      <div
+                        key={day.day}
+                        title={`Ngày ${day.day}/${month}/${year}: ${formatVND(day.amount)} (${day.count} giao dịch)`}
+                        className="rounded-xl border border-app-border p-2 text-center transition-transform hover:scale-[1.03]"
+                        style={{
+                          backgroundColor:
+                            day.amount > 0
+                              ? `rgba(16, 185, 129, ${opacity})`
+                              : 'var(--app-surface-soft)',
+                        }}
+                      >
+                        <p className="text-xs font-bold ds-tabular text-app-text">{day.day}</p>
+                        <p className="mt-0.5 truncate text-[10px] font-medium ds-tabular text-app-text-secondary">
+                          {day.amount > 0 ? formatVND(day.amount) : '—'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            );
+          })()}
 
-          {/* Day of week & Week of month */}
           {savingsData?.spendingHabits && (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card variant="glass">
                 <CardHeader bordered>
                   <div>
                     <CardTitle>Chi tiêu theo ngày trong tuần</CardTitle>
-                    <CardDescription>Phân bổ thói quen chi tiêu từ CN đến T7</CardDescription>
                   </div>
                 </CardHeader>
                 <div className="h-56">
@@ -164,7 +179,6 @@ export function HabitsAnomaliesTab({
                 <CardHeader bordered>
                   <div>
                     <CardTitle>Chi tiêu theo tuần trong tháng</CardTitle>
-                    <CardDescription>So sánh cường độ chi tiêu giữa các tuần</CardDescription>
                   </div>
                 </CardHeader>
                 <div className="h-56">
@@ -202,7 +216,6 @@ export function HabitsAnomaliesTab({
             </div>
           )}
 
-          {/* Anomalies detection */}
           <Card variant="glass">
             <CardHeader bordered>
               <div>
@@ -279,6 +292,9 @@ export function HabitsAnomaliesTab({
                           <p className="mt-1.5 text-sm font-medium text-app-text">
                             {item.message}
                           </p>
+                          {item.basis && (
+                            <p className="mt-0.5 text-xs text-app-muted">Căn cứ: {item.basis}</p>
+                          )}
                           {item.note && (
                             <p className="mt-0.5 text-xs text-app-muted">Ghi chú: {item.note}</p>
                           )}

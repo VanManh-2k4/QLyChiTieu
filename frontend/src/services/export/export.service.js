@@ -1,32 +1,6 @@
-/**
- * Export Service
- * Main service for handling data export operations
- * @module services/export/export.service
- */
 
 import api from '../api.js';
 
-/**
- * @typedef {Object} ExportParams
- * @property {string} mode - 'all' | 'day' | 'month' | 'year'
- * @property {string} [day] - Date string for day mode (YYYY-MM-DD)
- * @property {number} [month] - Month number (1-12)
- * @property {number} [year] - Year number
- * @property {string} [activityType] - Activity type filter
- */
-
-/**
- * @typedef {Object} ExportData
- * @property {Object} analytics - Analytics data from history API
- * @property {Array} transactions - Array of transactions
- * @property {Object} range - Date range { dateFrom, dateTo }
- */
-
-/**
- * Validate export params
- * @param {ExportParams} params
- * @throws {Error} If params are invalid
- */
 function validateExportParams(params) {
   if (!params || typeof params !== 'object') {
     throw new Error('Tham số export không hợp lệ');
@@ -49,7 +23,6 @@ function validateExportParams(params) {
     throw new Error('Vui lòng chọn năm khi export theo năm');
   }
 
-  // Validate date format for day mode
   if (params.day) {
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
     if (!dateRegex.test(params.day)) {
@@ -57,25 +30,17 @@ function validateExportParams(params) {
     }
   }
 
-  // Validate month range (ensure it's a number)
   const monthNum = Number(params.month);
   if (params.month && (isNaN(monthNum) || monthNum < 1 || monthNum > 12)) {
     throw new Error('Tháng phải từ 1 đến 12');
   }
 
-  // Validate year range (ensure it's a number)
   const yearNum = Number(params.year);
   if (params.year && (isNaN(yearNum) || yearNum < 2000 || yearNum > 2100)) {
     throw new Error('Năm phải từ 2000 đến 2100');
   }
 }
 
-/**
- * Fetch export data from API
- * @param {ExportParams} params
- * @returns {Promise<ExportData>}
- * @throws {Error} If API call fails or data is invalid
- */
 export async function fetchExportData(params) {
   try {
     validateExportParams(params);
@@ -101,7 +66,6 @@ export async function fetchExportData(params) {
       fetchAllTransactions(params),
     ]);
 
-    // Validate response data
     if (!historyRes.data) {
       throw new Error('Không nhận được dữ liệu từ server');
     }
@@ -109,7 +73,6 @@ export async function fetchExportData(params) {
     const analytics = historyRes.data.analytics || {};
     const range = historyRes.data.range || {};
 
-    // Validate transactions array
     if (!Array.isArray(transactions)) {
       throw new Error('Dữ liệu giao dịch không hợp lệ');
     }
@@ -131,12 +94,6 @@ export async function fetchExportData(params) {
   }
 }
 
-/**
- * Fetch all transactions with pagination
- * @param {ExportParams} params
- * @returns {Promise<Array>}
- * @throws {Error} If API call fails
- */
 async function fetchAllTransactions(params) {
   const all = [];
   let page = 1;
@@ -195,11 +152,6 @@ async function fetchAllTransactions(params) {
   }
 }
 
-/**
- * Build export params from form data
- * @param {Object} formData
- * @returns {ExportParams}
- */
 export function buildExportParams(formData) {
   const params = {
     mode: formData.mode || 'all',

@@ -6,7 +6,6 @@ export function list(userId) {
 }
 
 export function create(userId, data) {
-  // Wallets always start from 0; balance changes only via income/expense/savings flows.
   const created = walletRepository.create({ userId, name: data.name, balance: 0 });
   logActivity({
     userId,

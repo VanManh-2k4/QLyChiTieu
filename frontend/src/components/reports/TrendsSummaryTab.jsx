@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatVND } from '../../utils/format.js';
+import { getCurrentYear, getMaxMonthForYear } from '../../utils/dateLimit.js';
 import {
   Badge,
   Card,
@@ -81,20 +82,20 @@ export function TrendsSummaryTab({
           <div className="h-8 w-px bg-app-border hidden sm:block" />
           <div className="w-28">
             <Input
-              label="Năm đối chiếu"
+              label="Mốc năm"
               type="number"
               min={2000}
-              max={2100}
+              max={getCurrentYear()}
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
             />
           </div>
           <div className="w-24">
             <Input
-              label="Tháng"
+              label="Đến tháng"
               type="number"
               min={1}
-              max={12}
+              max={getMaxMonthForYear(year)}
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
             />
@@ -115,13 +116,12 @@ export function TrendsSummaryTab({
         <div className="space-y-6">
           {trendData && (
             <>
-              {/* Health Score */}
               <Card variant="glass">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h3 className="text-section-title text-app-text">Điểm sức khỏe tài chính</h3>
-                    <p className="mt-1 text-sm text-app-muted">
-                      Đánh giá tổng quan dựa trên tỷ lệ tiết kiệm, xu hướng chi và tuân thủ ngân sách.
+                    <p className="mt-1 text-xs text-app-muted">
+                      Tính theo tỷ lệ tiết kiệm, xu hướng chi, ngân sách và thu nhập.
                     </p>
                   </div>
                   <div
@@ -176,7 +176,6 @@ export function TrendsSummaryTab({
                 )}
               </Card>
 
-              {/* 4 Average KPIs across analyzed periods */}
               <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StaggerItem>
                   <KpiCard
@@ -218,13 +217,11 @@ export function TrendsSummaryTab({
                 </StaggerItem>
               </StaggerContainer>
 
-              {/* Multi-period Income & Expense + Savings Charts */}
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card variant="glass">
                   <CardHeader bordered>
                     <div>
-                      <CardTitle>Xu hướng Thu nhập - Chi tiêu</CardTitle>
-                      <CardDescription>Biến động dòng tiền qua {trendPeriodCount} kỳ</CardDescription>
+                      <CardTitle>Xu hướng Thu - Chi ({trendPeriodCount} kỳ)</CardTitle>
                     </div>
                   </CardHeader>
                   <div className="h-72">
@@ -279,8 +276,7 @@ export function TrendsSummaryTab({
                 <Card variant="glass">
                   <CardHeader bordered>
                     <div>
-                      <CardTitle>Xu hướng Tiết kiệm ròng</CardTitle>
-                      <CardDescription>Chênh lệch thu - chi qua các kỳ</CardDescription>
+                      <CardTitle>Tiết kiệm ròng</CardTitle>
                     </div>
                   </CardHeader>
                   <div className="h-72">
@@ -317,37 +313,58 @@ export function TrendsSummaryTab({
             </>
           )}
 
-          {/* Insights */}
-          {((trendData?.insights || []).length > 0 || (monthlySummaryData?.insights || []).length > 0) && (
-            <Card variant="glass">
-              <div className="flex items-start gap-3">
-                <div
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
-                  style={{
-                    backgroundColor: 'var(--app-warning-soft)',
-                    borderColor: 'var(--app-warning-border)',
-                    color: 'var(--app-warning)',
-                  }}
-                >
-                  <Lightbulb className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-section-title text-app-text">
-                    Nhận xét nổi bật (Tháng {month}/{year})
-                  </h3>
-                  <ul className="mt-2 space-y-1.5 text-sm text-app-text-secondary">
-                    {[...(trendData?.insights || []), ...(monthlySummaryData?.insights || [])].map(
-                      (insight, index) => (
-                        <li key={index}>• {insight}</li>
-                      )
-                    )}
-                  </ul>
-                </div>
-              </div>
-            </Card>
-          )}
+          {(() => {
+            const rawInsights = [
+              ...(trendData?.insights || []),
+              ...(monthlySummaryData?.insights || []),
+            ];
+            const seenExact = new Set();
+            const seenTopics = new Set();
+            const uniqueInsights = rawInsights.filter((text) => {
+              const norm = String(text || '').trim().toLowerCase();
+              if (!norm || seenExact.has(norm)) return false;
+              seenExact.add(norm);
+              if (norm.includes('tỷ lệ tiết kiệm')) {
+                if (seenTopics.has('savings_rate')) return false;
+                seenTopics.add('savings_rate');
+              }
+              if (norm.includes('so với kỳ trước') || norm.includes('so với tháng trước')) {
+                if (seenTopics.has('mom_expense')) return false;
+                seenTopics.add('mom_expense');
+              }
+              return true;
+            });
 
-          {/* MoM & YoY side-by-side */}
+            if (uniqueInsights.length === 0) return null;
+
+            return (
+              <Card variant="glass">
+                <div className="flex items-start gap-3">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                    style={{
+                      backgroundColor: 'var(--app-warning-soft)',
+                      borderColor: 'var(--app-warning-border)',
+                      color: 'var(--app-warning)',
+                    }}
+                  >
+                    <Lightbulb className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-section-title text-app-text">
+                      Nhận xét nổi bật (Tháng {month}/{year})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5 text-sm text-app-text-secondary">
+                      {uniqueInsights.map((insight, index) => (
+                        <li key={index}>• {insight}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </Card>
+            );
+          })()}
+
           {monthlySummaryData &&
             (monthlySummaryData.momComparison || monthlySummaryData.yoyComparison) && (
               <div className="grid gap-6 md:grid-cols-2">
@@ -459,7 +476,6 @@ export function TrendsSummaryTab({
               </div>
             )}
 
-          {/* Top 3 + Breakdown */}
           {monthlySummaryData && (
             <div className="grid gap-6 lg:grid-cols-2">
               {(monthlySummaryData.topCategories || []).length > 0 && (

@@ -49,7 +49,6 @@ function WalletCard({
         backgroundImage: WALLET_GRADIENTS[index % WALLET_GRADIENTS.length],
       }}
     >
-      {/* Real-time cursor specular sheen */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-300"

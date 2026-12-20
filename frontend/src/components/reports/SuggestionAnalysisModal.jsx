@@ -21,16 +21,21 @@ export function SuggestionAnalysisModal({
 
   const badge = getSuggestionBadgeMeta(data);
   const actionText = getSuggestionActionText(data);
+  const isBudgetAdjustment = data.suggestionKind === 'budget_adjustment';
+  const transactionsToShow =
+    data.relatedTransactions && data.relatedTransactions.length > 0
+      ? data.relatedTransactions
+      : categoryTransactions || [];
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Phân tích gợi ý tiết kiệm"
+      title={isBudgetAdjustment ? 'Chi tiết đề xuất ngân sách' : 'Phân tích gợi ý tiết kiệm'}
       size="lg"
       footer={
         <>
-          {data.action === 'adjust_budget' && (
+          {(data.action === 'adjust_budget' || data.action === 'create_budget') && (
             <Button
               leftIcon={Zap}
               onClick={() => {
@@ -38,7 +43,20 @@ export function SuggestionAnalysisModal({
                 navigate('/budget');
               }}
             >
-              Điều chỉnh ngân sách
+              {data.action === 'create_budget' ? 'Tạo ngân sách' : 'Điều chỉnh ngân sách'}
+            </Button>
+          )}
+          {(data.action === 'review_category' ||
+            data.action === 'review_transactions' ||
+            data.action === 'review_subscription') && (
+            <Button
+              leftIcon={Wallet}
+              onClick={() => {
+                onClose();
+                navigate('/transactions');
+              }}
+            >
+              {data.actionLabel || 'Mở trang Giao dịch'}
             </Button>
           )}
           <Button variant="secondary" onClick={onClose}>
@@ -59,7 +77,6 @@ export function SuggestionAnalysisModal({
           </span>
         </div>
 
-        {/* Overview */}
         <div
           className="rounded-2xl border p-4"
           style={{
@@ -74,13 +91,20 @@ export function SuggestionAnalysisModal({
           <p className="text-sm font-medium text-app-text-secondary">{actionText}</p>
           <div className="mt-3 flex items-center justify-between rounded-xl border border-app-border bg-app-surface/90 p-3.5">
             <div>
-              <p className="text-xs text-app-muted">Tiết kiệm tiềm năng</p>
+              <p className="text-xs text-app-muted">
+                {isBudgetAdjustment ? 'Ảnh hưởng khoản tiết kiệm thực tế' : 'Tiết kiệm khả thi'}
+              </p>
               <p
                 className="text-xl font-bold ds-tabular"
-                style={{ color: 'var(--app-income-text)' }}
+                style={{
+                  color: isBudgetAdjustment ? 'var(--app-text)' : 'var(--app-income-text)',
+                }}
               >
-                {formatVND(data.potentialSavings)}
+                {formatVND(data.potentialSavings || 0)}
               </p>
+              {data.overlapNote && (
+                <p className="mt-1 text-[11px] text-app-muted">{data.overlapNote}</p>
+              )}
             </div>
             <Badge variant={badge.variant}>
               {data.priority === 'high'
@@ -92,49 +116,63 @@ export function SuggestionAnalysisModal({
           </div>
         </div>
 
-        {/* Reason */}
         <div className="rounded-2xl border border-app-border bg-app-soft/60 p-4 space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-app-text">
             <AlertCircle className="h-4 w-4 text-app-info" />
-            Lý do đề xuất
+            Căn cứ &amp; Lý do đề xuất
           </div>
-          <p className="text-sm text-app-text-secondary">{data.suggestion}</p>
-          <p className="text-xs text-app-muted">
-            <strong>Chi tiết:</strong> {getSuggestionDescription(data)}
-          </p>
+          <p className="text-sm text-app-text-secondary">{data.reason || data.suggestion}</p>
+          {data.basis && (
+            <p className="text-xs text-app-muted">
+              <strong>Căn cứ dữ liệu:</strong> {data.basis}
+            </p>
+          )}
+          {data.formula && (
+            <p className="text-xs text-app-muted ds-tabular">
+              <strong>Công thức tính:</strong> {data.formula}
+            </p>
+          )}
+          {!data.basis && (
+            <p className="text-xs text-app-muted">
+              <strong>Chi tiết:</strong> {getSuggestionDescription(data)}
+            </p>
+          )}
         </div>
 
-        {/* Quick Compare */}
         <div className="rounded-2xl border border-app-border bg-app-soft/60 p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-app-text">
             <BarChart3 className="h-4 w-4 text-app-primary" />
-            So sánh nhanh
+            So sánh thực tế &amp; mốc đối chiếu
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-app-border bg-app-surface p-3">
-              <p className="text-xs text-app-muted">Chi tiêu hiện tại</p>
+              <p className="text-xs text-app-muted">Chi tiêu thực tế</p>
               <p className="mt-1 text-base font-bold ds-tabular text-app-text">
-                {data.currentAmount
+                {data.currentAmount != null
                   ? formatVND(data.currentAmount)
-                  : data.spent
+                  : data.spent != null
                     ? formatVND(data.spent)
-                    : data.amount
+                    : data.amount != null
                       ? formatVND(data.amount)
-                      : data.categoryName
-                        ? data.categoryName
-                        : 'N/A'}
+                      : '—'}
               </p>
             </div>
             <div className="rounded-xl border border-app-border bg-app-surface p-3">
-              <p className="text-xs text-app-muted">Ngân sách / Tháng trước</p>
+              <p className="text-xs text-app-muted">
+                {data.baselineLabel || 'Ngân sách / Mức đối chiếu'}
+              </p>
               <p className="mt-1 text-base font-bold ds-tabular text-app-text">
-                {data.budget
-                  ? formatVND(data.budget)
-                  : data.prevAmount
-                    ? formatVND(data.prevAmount)
-                    : data.prevExpense
-                      ? formatVND(data.prevExpense)
-                      : 'N/A'}
+                {data.type === 'subscription'
+                  ? `${data.count || 0} lần (tổng ${formatVND(data.totalAmount || 0)})`
+                  : data.baselineAmount != null
+                    ? formatVND(data.baselineAmount)
+                    : data.budget != null
+                      ? formatVND(data.budget)
+                      : data.prevAmount != null
+                        ? formatVND(data.prevAmount)
+                        : data.prevExpense != null
+                          ? formatVND(data.prevExpense)
+                          : 'Chưa thiết lập'}
               </p>
             </div>
           </div>
@@ -158,7 +196,6 @@ export function SuggestionAnalysisModal({
           )}
         </div>
 
-        {/* Related Transactions */}
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-app-text">
             <Wallet className="h-4 w-4 text-app-primary" />
@@ -170,9 +207,9 @@ export function SuggestionAnalysisModal({
                 <Skeleton key={i} className="h-12 w-full" rounded="rounded-xl" />
               ))}
             </div>
-          ) : categoryTransactions && categoryTransactions.length > 0 ? (
+          ) : transactionsToShow.length > 0 ? (
             <div className="max-h-56 space-y-2 overflow-y-auto ds-scrollbar pr-1">
-              {categoryTransactions.slice(0, 10).map((t) => (
+              {transactionsToShow.slice(0, 10).map((t) => (
                 <div
                   key={t.id}
                   className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-app-surface px-3.5 py-2.5"

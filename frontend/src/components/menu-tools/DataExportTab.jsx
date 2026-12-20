@@ -118,7 +118,7 @@ export function DataExportTab({
         <CardHeader>
           <div className="flex items-center gap-2.5">
             <Clock className="h-4 w-4 text-app-muted" />
-            <CardTitle className="text-sm">Lưu ý khi xuất dữ liệu</CardTitle>
+            <CardTitle className="text-sm">Phạm vi xuất dữ liệu</CardTitle>
           </div>
           <div className="flex items-center gap-2 text-xs text-app-muted">
             <Database className="h-3.5 w-3.5" />
@@ -126,7 +126,7 @@ export function DataExportTab({
           </div>
         </CardHeader>
         <CardDescription>
-          Bạn có thể lọc dữ liệu theo toàn bộ thời gian, theo tháng hoặc theo năm trong hộp thoại xuất file.
+          Hỗ trợ lọc theo toàn bộ thời gian, ngày, tháng hoặc năm.
         </CardDescription>
       </Card>
     </div>

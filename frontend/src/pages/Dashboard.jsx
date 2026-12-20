@@ -225,9 +225,7 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Tổng quan tài chính"
-        title="Bảng điều khiển"
-        description="Tóm tắt số dư, ngân sách và biến động dòng tiền theo thời gian thực."
+        title="Tổng quan"
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <div
@@ -287,7 +285,6 @@ export function Dashboard() {
         }
       />
 
-      {/* KPI Grid */}
       <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StaggerItem>
           <KpiCard
@@ -351,7 +348,6 @@ export function Dashboard() {
         </StaggerItem>
       </StaggerContainer>
 
-      {/* Budget Insights */}
       <SlideUp delay={0.08}>
         <Card variant="glass" padding="none" className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
@@ -497,7 +493,6 @@ export function Dashboard() {
         </Card>
       </SlideUp>
 
-      {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">
         <SlideUp delay={0.12}>
           <Card variant="glass" className="h-full">
@@ -604,7 +599,6 @@ export function Dashboard() {
                 </div>
                 <div>
                   <CardTitle>Thu / chi theo tháng</CardTitle>
-                  <CardDescription>Biến động dòng tiền theo từng tháng</CardDescription>
                 </div>
               </div>
 
@@ -689,7 +683,6 @@ export function Dashboard() {
         </SlideUp>
       </div>
 
-      {/* Recent Transactions & Active Savings Goals */}
       <div className="grid gap-6 lg:grid-cols-2">
         <SlideUp delay={0.2}>
           <Card variant="glass" className="h-full">
@@ -790,8 +783,7 @@ export function Dashboard() {
                   <PiggyBank className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle>Mục tiêu tiết kiệm đang chạy</CardTitle>
-                  <CardDescription>Theo dõi nhanh tiến độ tích lũy</CardDescription>
+                  <CardTitle>Mục tiêu tiết kiệm</CardTitle>
                 </div>
               </div>
               <Link to="/savings">
@@ -804,8 +796,7 @@ export function Dashboard() {
             {activeGoals.length === 0 ? (
               <EmptyState
                 icon={Target}
-                title="Chưa có mục tiêu đang chạy"
-                description="Tạo mục tiêu tiết kiệm để theo dõi tiến độ tích lũy tại đây."
+                title="Chưa có mục tiêu nào"
                 className="py-8"
               />
             ) : (

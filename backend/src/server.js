@@ -22,7 +22,6 @@ import notificationRoutes from './routes/notificationRoutes.js';
 initDb();
 
 const app = express();
-// SECURITY: Restrict CORS to specific origins in production
 const allowedOrigins = process.env.ALLOWED_ORIGINS 
   ? process.env.ALLOWED_ORIGINS.split(',') 
   : ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://127.0.0.1:5174', 'http://192.168.3.104:5173/'];
@@ -33,10 +32,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 
-// SECURITY: Rate limiting for protected routes (prevents API abuse)
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500, // Limit each IP to 500 requests per windowMs
+  windowMs: 15 * 60 * 1000,
+  max: 500,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many requests, please try again later' },

@@ -1,18 +1,3 @@
-/**
- * Seed historical demo data (transactions, budgets, savings) for the past ~24 months.
- *
- * Usage:
- *   node src/database/seedHistorical.js                # seed all eligible users (skip if data exists)
- *   node src/database/seedHistorical.js --force        # clear existing tx/budgets/savings first
- *   node src/database/seedHistorical.js --user=user@test.com
- *   node src/database/seedHistorical.js --months=24
- *
- * Notes:
- *  - Uses modern financial model: budgets are plans only, don't deduct from wallet
- *  - Expenses deduct directly from wallet
- *  - No refund transactions when budgets are deleted/rolled over
- *  - Wallet balance = income - expense - net savings deposits
- */
 import Database from 'better-sqlite3';
 import path from 'path';
 import { config } from '../config/index.js';
@@ -29,7 +14,6 @@ function parseArgs(argv) {
   return out;
 }
 
-// Deterministic PRNG so reruns produce the same dataset.
 function makeRng(seed) {
   let s = seed >>> 0;
   return function rng() {
@@ -47,7 +31,7 @@ function randInt(rng, min, max) {
 }
 
 function roundMoney(v) {
-  return Math.round(v / 1000) * 1000; // round to nearest 1,000 VND
+  return Math.round(v / 1000) * 1000;
 }
 
 function isoAt(year, month, day, hour = 9, minute = 0) {
@@ -72,11 +56,6 @@ function monthsBetween(start, end) {
   return list;
 }
 
-// Category ids must match the seeded preset categories in db.js.
-// We resolve them by name at runtime to stay robust.
-// Persona: thu nhập tổng 15–20 triệu/tháng, chi tiêu dè xẻn, ưu tiên tiết kiệm.
-// Lương cơ bản 12–14tr, phụ cấp ~600k, side income 1–2tr xuất hiện ~40% số tháng,
-// thưởng nhỏ 2–3tr mỗi 6 tháng. Tổng chi mục tiêu ~9–10tr (≈55% thu nhập), phần còn lại gửi tiết kiệm.
 const EXPENSE_PLAN = [
   { name: 'Ăn uống', monthly: 2_400_000, txCount: [6, 12], noteSamples: ['Cơm trưa văn phòng', 'Cà phê tự pha', 'Đi siêu thị', 'Cơm tối ở nhà', 'Ăn sáng đơn giản', 'Mua thực phẩm', 'Ăn cùng đồng nghiệp'] },
   { name: 'Đi lại', monthly: 750_000, txCount: [3, 7], noteSamples: ['Đổ xăng', 'Vé xe buýt', 'Gửi xe', 'Bảo trì xe nhỏ'] },
@@ -95,7 +74,6 @@ const EXPENSE_PLAN = [
 const INCOME_PLAN = {
   salary: { name: 'Tiền lương', monthly: 13_000_000, day: 5, note: 'Lương tháng' },
   allowance: { name: 'Tiền phụ cấp', monthly: 600_000, day: 6, note: 'Phụ cấp ăn trưa' },
-  // Bonus và side income chỉ xuất hiện một số tháng
   bonus: { name: 'Tiền thưởng', amountRange: [1_800_000, 3_000_000], note: 'Thưởng quý' },
   side: { name: 'Thu nhập thêm', amountRange: [800_000, 1_800_000], note: 'Việc làm thêm cuối tuần' },
   invest: { name: 'Đầu tư', amountRange: [200_000, 700_000], note: 'Lãi tiết kiệm/đầu tư nhỏ' },
@@ -204,7 +182,6 @@ function seedUser(db, user, options) {
     invest: findCategoryByName(db, INCOME_PLAN.invest.name, 'income')?.id,
   };
 
-  // Make sure essential income categories exist (fallback to whatever income category is available).
   const fallbackIncome = db
     .prepare("SELECT id FROM categories WHERE type = 'income' ORDER BY id LIMIT 1")
     .get();
@@ -214,7 +191,6 @@ function seedUser(db, user, options) {
 
   const refundCategoryId = ensureRefundCategory(db);
 
-  // Create one savings account per user.
   const savingsRow = db
     .prepare('INSERT INTO savings_accounts (userId, name, balance, createdAt) VALUES (?, ?, ?, ?)')
     .run(user.id, 'Quỹ tiết kiệm', 0, isoAt(2024, 1, 1, 8));
@@ -237,11 +213,11 @@ function seedUser(db, user, options) {
   );
 
   const today = new Date();
-  const startDate = new Date(today.getFullYear(), 0, 1); // Đầu năm hiện tại
+  const startDate = new Date(today.getFullYear(), 0, 1);
   const monthList = monthsBetween(startDate, today);
 
-  let totalIncome = 0; // tổng toàn bộ income transactions (bao gồm cả refund)
-  let totalRefund = 0; // tách riêng refund để tính số dư ví cuối cùng cho chính xác
+  let totalIncome = 0;
+  let totalRefund = 0;
   let totalExpense = 0;
   let totalSavingsDeposit = 0;
   let totalSavingsWithdraw = 0;
@@ -257,10 +233,9 @@ function seedUser(db, user, options) {
       const isCurrentMonth = year === today.getFullYear() && month === today.getMonth() + 1;
       const lastUsableDay = isCurrentMonth ? today.getDate() : daysInMonth;
 
-      // 1) Budgets for this month/year on the main wallet (modern model: plans only, no wallet deduction)
       const monthlyBudgets = [];
       for (const cat of expenseCategories) {
-        const variation = 1 + (rng() * 0.3 - 0.15); // +/- 15%
+        const variation = 1 + (rng() * 0.3 - 0.15);
         const amount = roundMoney(cat.monthly * variation);
         if (amount <= 0) continue;
         insertBudget.run(user.id, cat.id, mainWallet.id, amount, month, year);
@@ -268,14 +243,11 @@ function seedUser(db, user, options) {
         monthlyBudgets.push({ ...cat, plannedAmount: amount });
       }
 
-      // 2) Income transactions.
-      // Mục tiêu tổng thu tháng: 15–20 triệu (bao gồm các khoản phụ).
-      const targetMonthIncome = 15_000_000 + Math.floor(rng() * 5_000_001); // 15M..20M
+      const targetMonthIncome = 15_000_000 + Math.floor(rng() * 5_000_001);
       let monthIncome = 0;
 
       const salaryDay = Math.min(INCOME_PLAN.salary.day, lastUsableDay);
       if (salaryDay >= 1) {
-        // Lương cơ bản dao động nhẹ quanh 13tr (±10%) — chừa dư địa cho thu nhập phụ.
         const salaryAmount = roundMoney(
           INCOME_PLAN.salary.monthly * (1 + (rng() * 0.2 - 0.1))
         );
@@ -312,7 +284,6 @@ function seedUser(db, user, options) {
         txCount += 1;
       }
 
-      // Thưởng quý: tháng 3,6,9,12 (xác suất 60%) với khoản nhỏ phù hợp mức lương trung bình.
       if ([3, 6, 9, 12].includes(month) && rng() < 0.6 && lastUsableDay >= 20) {
         const bonusAmount = roundMoney(
           randInt(rng, INCOME_PLAN.bonus.amountRange[0], INCOME_PLAN.bonus.amountRange[1])
@@ -331,9 +302,6 @@ function seedUser(db, user, options) {
         txCount += 1;
       }
 
-      // Bổ sung thu nhập phụ để đưa tổng tháng vào dải 15–20 triệu.
-      // - Bước 1 (bắt buộc): nếu chưa đạt sàn 15tr, ép buộc thêm side income đến khi đạt.
-      // - Bước 2 (tùy ý): có thể thêm 1 khoản nữa hướng tới mục tiêu, không vượt 20tr.
       const MIN_FLOOR = 15_000_000;
       const MAX_CEIL = 20_000_000;
       let sidePayouts = 0;
@@ -359,10 +327,8 @@ function seedUser(db, user, options) {
         return rounded;
       };
 
-      // Bước 1: đảm bảo đạt 15tr (đủ cả với tháng hiện tại đang dở nếu đã qua ngày 7).
       while (monthIncome < MIN_FLOOR && sidePayouts < 3 && lastUsableDay >= 7) {
         const deficit = MIN_FLOOR - monthIncome;
-        // Mỗi khoản 800k–1.8tr; nếu thiếu nhiều hơn 1 khoản tối đa thì cứ chia nhỏ.
         const minPay = Math.min(INCOME_PLAN.side.amountRange[0], deficit);
         const maxPay = Math.min(
           INCOME_PLAN.side.amountRange[1],
@@ -371,7 +337,6 @@ function seedUser(db, user, options) {
         addSide(randInt(rng, minPay, maxPay));
       }
 
-      // Bước 2: tùy ý thêm khoản nữa hướng tới target, không vượt 20tr.
       const headroomToCeil = MAX_CEIL - monthIncome;
       if (
         sidePayouts < 2 &&
@@ -389,7 +354,6 @@ function seedUser(db, user, options) {
         if (maxPay >= minPay && maxPay > 0) addSide(randInt(rng, minPay, maxPay));
       }
 
-      // Đôi khi có lãi tiết kiệm/đầu tư nhỏ (~20% số tháng).
       if (rng() < 0.2 && lastUsableDay >= 25) {
         const investAmount = roundMoney(
           randInt(rng, INCOME_PLAN.invest.amountRange[0], INCOME_PLAN.invest.amountRange[1])
@@ -408,9 +372,7 @@ function seedUser(db, user, options) {
         txCount += 1;
       }
 
-      // 3) Expense transactions per category, staying within budget.
-      // Đảm bảo mỗi ngày đều có ít nhất một giao dịch
-      const dailyExpenses = new Map(); // Map ngày -> danh sách giao dịch
+      const dailyExpenses = new Map();
       for (const b of monthlyBudgets) {
         const usagePct = b.name === 'Tiền nhà'
           ? 0.95 + rng() * 0.05
@@ -420,7 +382,6 @@ function seedUser(db, user, options) {
         const maxCount = b.txCount[1];
         let txN = randInt(rng, minCount, maxCount);
         if (txN <= 0) continue;
-        // Tighten count if current month not finished.
         if (isCurrentMonth && lastUsableDay < daysInMonth) {
           txN = Math.max(1, Math.round(txN * (lastUsableDay / daysInMonth)));
         }
@@ -428,7 +389,6 @@ function seedUser(db, user, options) {
         let spent = 0;
         const wallet = pickWalletForExpense(rng, mainWallet, cashWallet, b);
         for (let k = 0; k < txN; k += 1) {
-          // Random share weights
           const remainingSlots = txN - k;
           const remainingBudget = target - spent;
           if (remainingBudget <= 0) break;
@@ -436,7 +396,6 @@ function seedUser(db, user, options) {
           if (k === txN - 1) {
             amt = remainingBudget;
           } else {
-            // share between 60% and 140% of equal split
             const avg = remainingBudget / remainingSlots;
             amt = avg * (0.6 + rng() * 0.8);
           }
@@ -450,7 +409,6 @@ function seedUser(db, user, options) {
           const minute = randInt(rng, 0, 59);
           const note = pick(rng, b.noteSamples);
 
-          // Thêm vào danh sách giao dịch theo ngày
           if (!dailyExpenses.has(day)) {
             dailyExpenses.set(day, []);
           }
@@ -470,13 +428,11 @@ function seedUser(db, user, options) {
         }
       }
 
-      // Đảm bảo mỗi ngày đều có ít nhất một giao dịch
       for (let day = 1; day <= lastUsableDay; day++) {
         if (!dailyExpenses.has(day) || dailyExpenses.get(day).length === 0) {
-          // Tạo một giao dịch nhỏ cho ngày không có giao dịch
           const randomCategory = pick(rng, expenseCategories);
           const wallet = pickWalletForExpense(rng, mainWallet, cashWallet, randomCategory);
-          const amount = roundMoney(50000 + rng() * 100000); // 50k - 150k
+          const amount = roundMoney(50000 + rng() * 100000);
           const hour = randInt(rng, 9, 18);
           const minute = randInt(rng, 0, 59);
           const note = 'Chi tiêu hàng ngày';
@@ -493,7 +449,6 @@ function seedUser(db, user, options) {
           totalExpense += amount;
           txCount += 1;
         } else {
-          // Insert các giao dịch đã tạo cho ngày này
           for (const tx of dailyExpenses.get(day)) {
             insertTx.run(
               user.id,
@@ -508,7 +463,6 @@ function seedUser(db, user, options) {
         }
       }
 
-      // 3b) Theo dõi đã chi của từng ngân sách (dùng để refund cuối tháng).
       const monthlyBudgetSpent = new Map();
       for (const b of monthlyBudgets) {
         const spent = db
@@ -522,10 +476,8 @@ function seedUser(db, user, options) {
         monthlyBudgetSpent.set(b.id, Number(spent || 0));
       }
 
-      // 4) Tiết kiệm: gửi đều mỗi tháng một phần đáng kể của số dư sau chi tiêu.
-      // Mục tiêu giữ tiết kiệm chiếm 35–50% thu nhập tháng.
       if (lastUsableDay >= 7) {
-        const targetRatio = 0.35 + rng() * 0.15; // 35–50%
+        const targetRatio = 0.35 + rng() * 0.15;
         const depositAmount = roundMoney(monthIncome * targetRatio);
         if (depositAmount >= 500_000) {
           const depositDay = Math.min(7 + randInt(rng, 0, 5), lastUsableDay);
@@ -542,7 +494,6 @@ function seedUser(db, user, options) {
           transferCount += 1;
         }
       }
-      // Hiếm khi rút tiết kiệm và số tiền rút nhỏ — phản ánh thói quen dè xẻn.
       if (rng() < 0.08 && lastUsableDay >= 20) {
         const withdrawAmount = roundMoney(400_000 + rng() * 1_000_000);
         insertTransfer.run(
@@ -558,9 +509,7 @@ function seedUser(db, user, options) {
         transferCount += 1;
       }
 
-      // 5) Cuối tháng (chỉ áp dụng cho tháng đã kết thúc): modern model - no refund, just log
       if (!isCurrentMonth) {
-        // Activity log: chốt tháng + đánh dấu monthly_rollover
         insertActivity.run(
           user.id,
           'monthly_rollover',
@@ -577,7 +526,6 @@ function seedUser(db, user, options) {
       }
     }
 
-    // Số dư ví cuối cùng = thu nhập - chi tiêu - tiết kiệm thuần (modern financial model)
     const netCash =
       totalIncome - totalExpense - (totalSavingsDeposit - totalSavingsWithdraw);
     db.prepare('UPDATE wallets SET balance = ? WHERE id = ? AND userId = ?').run(
@@ -586,7 +534,6 @@ function seedUser(db, user, options) {
       user.id
     );
 
-    // Savings account balance reflects net deposits.
     db.prepare(
       'UPDATE savings_accounts SET balance = ? WHERE id = ? AND userId = ?'
     ).run(Math.max(0, totalSavingsDeposit - totalSavingsWithdraw), savingsId, user.id);
@@ -609,8 +556,6 @@ function seedUser(db, user, options) {
 }
 
 function pickWalletForExpense(rng, mainWallet, cashWallet, budget) {
-  // Budget is linked to mainWallet, so all expenses must use that wallet for consistency
-  // with how the dashboard/budget service checks (transaction.walletId === budget.walletId).
   return mainWallet;
 }
 

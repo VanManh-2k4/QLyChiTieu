@@ -92,14 +92,12 @@ export function update(id, userId, updates) {
 
 export function remove(id, userId) {
   const db = getDb();
-  // Delete transactions first to avoid foreign key constraint
   const deleteTransactions = db.prepare(`
     DELETE FROM saving_transactions
     WHERE goalId = ? AND userId = ?
   `);
   deleteTransactions.run(id, userId);
   
-  // Then delete the goal
   const stmt = db.prepare(`
     DELETE FROM saving_goals
     WHERE id = ? AND userId = ?
@@ -190,7 +188,6 @@ export function getGoalAnalysis(userId) {
     const requiredDailyRate = daysUntilTarget > 0 ? remainingAmount / daysUntilTarget : 0;
     const onTrack = dailySavingsRate >= requiredDailyRate || remainingAmount <= 0;
     
-    // Estimated completion date based on current rate
     let estimatedCompletionDate = null;
     if (dailySavingsRate > 0 && remainingAmount > 0) {
       const daysToComplete = Math.ceil(remainingAmount / dailySavingsRate);
@@ -199,21 +196,18 @@ export function getGoalAnalysis(userId) {
       estimatedCompletionDate = estDate.toISOString().split('T')[0];
     }
     
-    // Get transaction history for this goal
     const transactions = listTransactions(g.id, userId);
     const depositTransactions = transactions.filter(t => t.type === 'deposit');
     const withdrawTransactions = transactions.filter(t => t.type === 'withdraw');
     const totalDeposits = depositTransactions.reduce((sum, t) => sum + t.amount, 0);
     const totalWithdrawals = withdrawTransactions.reduce((sum, t) => sum + t.amount, 0);
     
-    // Historical progress data (last 6 months)
     const historicalProgress = [];
     for (let i = 5; i >= 0; i--) {
       const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
       const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
       
-      // Calculate progress at end of month
       const monthTransactions = transactions.filter(t => {
         const tDate = new Date(t.createdAt);
         return tDate >= monthStart && tDate <= monthEnd;
@@ -263,7 +257,6 @@ export function getGoalAnalysis(userId) {
   const totalTargetAmount = goals.reduce((sum, g) => sum + g.targetAmount, 0);
   const overallProgress = totalTargetAmount > 0 ? (totalCurrentAmount / totalTargetAmount) * 100 : 0;
   
-  // Generate insights
   const insights = [];
   if (offTrackGoals > 0) {
     insights.push({
@@ -287,7 +280,6 @@ export function getGoalAnalysis(userId) {
     }
   }
   
-  // Priority recommendations
   const recommendations = analysis
     .filter(g => g.status === 'active' && !g.onTrack)
     .sort((a, b) => (b.requiredDailyRate - b.dailySavingsRate) - (a.requiredDailyRate - a.dailySavingsRate))

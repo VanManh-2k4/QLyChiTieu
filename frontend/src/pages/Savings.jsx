@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -31,6 +31,10 @@ import {
   nowLocalDateTime,
   unformatNumberInput,
 } from '../utils/format.js';
+import {
+  clampDateTimeLocal,
+  getCurrentDateTimeLocalString,
+} from '../utils/dateLimit.js';
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
 import {
@@ -91,7 +95,6 @@ export function Savings() {
   const { confirm, confirmModal } = useConfirm();
   const [activeTab, setActiveTab] = useState('accounts');
 
-  // Savings Accounts state
   const [wallets, setWallets] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [transfers, setTransfers] = useState([]);
@@ -101,7 +104,6 @@ export function Savings() {
   const [newBalance, setNewBalance] = useState('0');
   const [transferForm, setTransferForm] = useState(initialTransferForm);
 
-  // Goals state
   const [goals, setGoals] = useState([]);
   const [goalDashboard, setGoalDashboard] = useState(null);
   const [goalAnalysis, setGoalAnalysis] = useState(null);
@@ -558,9 +560,7 @@ export function Savings() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Tích lũy & Kế hoạch"
         title="Tiết kiệm & Mục tiêu"
-        description="Quản lý các quỹ tiết kiệm linh hoạt và theo dõi tiến độ từng mục tiêu tài chính."
         actions={
           <Badge variant={activeTab === 'accounts' ? 'savings' : 'success'} size="md">
             {activeTab === 'accounts'
@@ -601,15 +601,11 @@ export function Savings() {
       {activeTab === 'accounts' && (
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
-            {/* Savings Accounts + Create */}
             <Card variant="glass" className="flex flex-col justify-between">
               <div>
                 <CardHeader bordered>
                   <div>
-                    <CardTitle>Danh sách quỹ tiết kiệm</CardTitle>
-                    <CardDescription>
-                      Phân bổ tiền dự phòng vào các quỹ riêng biệt.
-                    </CardDescription>
+                    <CardTitle>Quỹ tiết kiệm</CardTitle>
                   </div>
                 </CardHeader>
 
@@ -617,7 +613,6 @@ export function Savings() {
                   <EmptyState
                     icon={PiggyBank}
                     title="Chưa có quỹ tiết kiệm"
-                    description="Tạo quỹ đầu tiên bên dưới để bắt đầu tích lũy."
                     className="py-8"
                   />
                 ) : (
@@ -683,14 +678,10 @@ export function Savings() {
               </div>
             </Card>
 
-            {/* Transfer Panel */}
             <Card variant="glass">
               <CardHeader bordered>
                 <div>
                   <CardTitle>Chuyển tiền Ví ↔ Quỹ</CardTitle>
-                  <CardDescription>
-                    Nạp tiền vào quỹ hoặc rút tiền về ví chi tiêu.
-                  </CardDescription>
                 </div>
               </CardHeader>
 
@@ -759,9 +750,13 @@ export function Savings() {
                   <Input
                     label="Ngày thực hiện"
                     type="datetime-local"
+                    max={getCurrentDateTimeLocalString()}
                     value={transferForm.date}
                     onChange={(e) =>
-                      setTransferForm((f) => ({ ...f, date: e.target.value }))
+                      setTransferForm((f) => ({
+                        ...f,
+                        date: clampDateTimeLocal(e.target.value),
+                      }))
                     }
                   />
                   <Input
@@ -808,7 +803,6 @@ export function Savings() {
             </Card>
           </div>
 
-          {/* Transfer History Table */}
           <Card variant="glass" padding="none" className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-app-border px-5 py-4 sm:px-6">
               <div>
@@ -941,7 +935,6 @@ export function Savings() {
             </StaggerContainer>
           )}
 
-          {/* Goals Header & Filter */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Tabs
               items={GOAL_STATUS_TABS}
@@ -971,7 +964,6 @@ export function Savings() {
                   ? 'Chưa có mục tiêu nào hoàn thành'
                   : 'Chưa có mục tiêu nào'
               }
-              description="Thiết lập mục tiêu tài chính để theo dõi số tiền cần tiết kiệm mỗi ngày."
               action={
                 goalStatusFilter === 'active' ? (
                   <Button leftIcon={Plus} onClick={() => openGoalModal()}>
@@ -1284,7 +1276,6 @@ export function Savings() {
             );
           })()}
 
-          {/* Goal Detail View */}
           {selectedGoal && (
             <Card variant="glass-strong">
               <CardHeader bordered>
@@ -1396,7 +1387,6 @@ export function Savings() {
         </div>
       )}
 
-      {/* Goal Create/Edit Modal */}
       <Modal
         open={showGoalModal}
         onClose={() => setShowGoalModal(false)}
@@ -1479,7 +1469,6 @@ export function Savings() {
         </form>
       </Modal>
 
-      {/* Goal Deposit / Withdraw Modal */}
       <Modal
         open={Boolean(showTransactionModal && selectedGoal)}
         onClose={() => setShowTransactionModal(false)}

@@ -11,7 +11,6 @@ export function AuthLayout({ title, subtitle, topSlot, footer, children }) {
       data-auth-surface=""
       className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070d1b] p-4 sm:p-6"
     >
-      {/* Ambient gradient meshes */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0"

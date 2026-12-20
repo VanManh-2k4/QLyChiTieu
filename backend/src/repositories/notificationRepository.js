@@ -6,7 +6,6 @@ export function findByUserId(userId, { limit = 20, offset = 0, type, isRead } = 
   const params = [userId];
   
   if (type) {
-    // Handle comma-separated types
     const types = type.split(',').map(t => t.trim());
     const placeholders = types.map(() => '?').join(',');
     whereClause += ` AND type IN (${placeholders})`;

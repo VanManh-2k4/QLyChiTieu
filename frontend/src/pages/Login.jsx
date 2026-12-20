@@ -62,8 +62,8 @@ export function Login() {
 
   return (
     <AuthLayout
-      title="Spendify"
-      subtitle="Đăng nhập để quản lý tài chính thông minh"
+      title="Đăng nhập Spendify"
+      subtitle="Quản lý chi tiêu và ngân sách cá nhân"
       footer={
         <>
           Chưa có tài khoản?{' '}

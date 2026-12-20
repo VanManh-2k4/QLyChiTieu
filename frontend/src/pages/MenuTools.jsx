@@ -4,6 +4,7 @@ import api from '../services/api.js';
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
 import { applyTheme, getStoredThemeId } from '../utils/theme.js';
+import { getTodayDateString } from '../utils/dateLimit.js';
 import useExport from '../hooks/useExport.js';
 import ExportModal from '../components/export/ExportModal.jsx';
 import { ToastContainer, useToast } from '../components/Toast.jsx';
@@ -53,7 +54,7 @@ export function MenuTools() {
   const [now] = useState(() => new Date());
   const [historyMode, setHistoryMode] = useState('all');
   const [historyActivityType, setHistoryActivityType] = useState('all');
-  const [historyDay, setHistoryDay] = useState(() => now.toISOString().slice(0, 10));
+  const [historyDay, setHistoryDay] = useState(() => getTodayDateString());
   const [historyMonth, setHistoryMonth] = useState(() => now.getMonth() + 1);
   const [historyYear, setHistoryYear] = useState(() => now.getFullYear());
   const [historyRows, setHistoryRows] = useState([]);
@@ -85,12 +86,11 @@ export function MenuTools() {
   const [chartLoading, setChartLoading] = useState(false);
   const [chartError, setChartError] = useState('');
 
-  // Export modal state
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportInitialFormat, setExportInitialFormat] = useState('csv');
   const [exportFilters, setExportFilters] = useState({
     mode: 'all',
-    day: now.toISOString().slice(0, 10),
+    day: getTodayDateString(),
     month: now.getMonth() + 1,
     year: now.getFullYear(),
   });
@@ -290,7 +290,6 @@ export function MenuTools() {
       await exportCsv(exportFilters);
       setIsExportModalOpen(false);
     } catch {
-      // Handled by useExport
     }
   };
 
@@ -299,7 +298,6 @@ export function MenuTools() {
       await exportExcel(exportFilters);
       setIsExportModalOpen(false);
     } catch {
-      // Handled by useExport
     }
   };
 
@@ -308,7 +306,6 @@ export function MenuTools() {
       await exportBackup(exportFilters);
       setIsExportModalOpen(false);
     } catch {
-      // Handled by useExport
     }
   };
 
@@ -396,9 +393,7 @@ export function MenuTools() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Công cụ & Cài đặt"
-        title="Menu thao tác"
-        description="Quản lý danh mục thu chi, tùy chỉnh giao diện, tra cứu lịch sử hoạt động và xuất dữ liệu."
+        title="Công cụ & Cài đặt"
       />
 
       <Tabs

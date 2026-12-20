@@ -1,33 +1,24 @@
-﻿/**
- * Excel Export Service
- * Professional single-sheet financial report optimized for A4 portrait print.
- * Only uses ordinary cells, borders, fills, fonts and alignment.
- * NO Excel Table, NO worksheet.addTable(), NO table styles.
- * All styling is manual using cell.font, cell.fill, cell.border, cell.alignment.
- * Designed for production-ready export, clean layout, and easy maintenance.
- */
+﻿
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { validateExportData, formatVND, getScopeLabel } from './export.utils.js';
 
-// Color palette - professional and modern
 const COLORS = {
-  DARK_BLUE: 'FF1E3A8A',      // Xanh đậm cho header
-  MEDIUM_BLUE: 'FF3B82F6',    // Xanh trung bình
-  LIGHT_BLUE: 'FFDBEAFE',     // Xanh nhạt
-  WHITE: 'FFFFFFFF',          // Trắng
-  GRAY_100: 'FFF3F4F6',       // Xám rất nhạt
-  GRAY_200: 'FFE5E7EB',       // Xám nhạt
-  GRAY_300: 'FFD1D5DB',       // Xám trung bình
-  GRAY_500: 'FF6B7280',       // Xám đậm
-  GRAY_700: 'FF374151',       // Xám rất đậm
-  GRAY_800: 'FF1F2937',       // Xám đen
-  BORDER: 'FFD1D5DB',         // Màu border
-  GREEN: 'FF10B981',          // Xanh lá cho số dương
-  RED: 'FFEF4444',            // Đỏ cho số âm
+  DARK_BLUE: 'FF1E3A8A',
+  MEDIUM_BLUE: 'FF3B82F6',
+  LIGHT_BLUE: 'FFDBEAFE',
+  WHITE: 'FFFFFFFF',
+  GRAY_100: 'FFF3F4F6',
+  GRAY_200: 'FFE5E7EB',
+  GRAY_300: 'FFD1D5DB',
+  GRAY_500: 'FF6B7280',
+  GRAY_700: 'FF374151',
+  GRAY_800: 'FF1F2937',
+  BORDER: 'FFD1D5DB',
+  GREEN: 'FF10B981',
+  RED: 'FFEF4444',
 };
 
-// Font styles
 const FONTS = {
   TITLE: { bold: true, size: 18, color: { argb: COLORS.WHITE }, name: 'Arial' },
   SUBTITLE: { bold: true, size: 12, color: { argb: COLORS.WHITE }, name: 'Arial' },
@@ -40,14 +31,12 @@ const FONTS = {
   FOOTER: { italic: true, size: 9, color: { argb: COLORS.GRAY_500 }, name: 'Arial' },
 };
 
-// Alignment styles
 const ALIGNMENT = {
   CENTER: { horizontal: 'center', vertical: 'middle', wrapText: false },
   LEFT: { horizontal: 'left', vertical: 'middle', wrapText: true },
   RIGHT: { horizontal: 'right', vertical: 'middle', wrapText: false },
 };
 
-// Border styles
 const BORDER_THIN = { style: 'thin', color: { argb: COLORS.BORDER } };
 const BORDER_MEDIUM = { style: 'medium', color: { argb: COLORS.GRAY_300 } };
 const BORDERS = {
@@ -56,7 +45,6 @@ const BORDERS = {
   HEADER: { top: BORDER_MEDIUM, left: BORDER_MEDIUM, bottom: BORDER_MEDIUM, right: BORDER_MEDIUM },
 };
 
-// Fill styles
 const FILLS = {
   DARK_BLUE: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.DARK_BLUE } },
   LIGHT_BLUE: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.LIGHT_BLUE } },
@@ -65,14 +53,12 @@ const FILLS = {
   WHITE: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.WHITE } },
 };
 
-// Number formats
 const NUM_FORMATS = {
   CURRENCY_VND: '#,##0',
   PERCENTAGE: '0.00%',
   DATE: 'dd/mm/yyyy',
 };
 
-// Predefined style combinations
 const STYLES = {
   TITLE: { font: FONTS.TITLE, fill: FILLS.DARK_BLUE, alignment: ALIGNMENT.CENTER, border: BORDERS.NONE },
   SUBTITLE: { font: FONTS.SUBTITLE, fill: FILLS.DARK_BLUE, alignment: ALIGNMENT.CENTER, border: BORDERS.NONE },
@@ -88,12 +74,6 @@ const STYLES = {
   FOOTER: { font: FONTS.FOOTER, fill: FILLS.WHITE, alignment: ALIGNMENT.CENTER, border: BORDERS.NONE },
 };
 
-/**
- * Convert any value to a safe number.
- * @param {any} value
- * @param {number} fallback
- * @returns {number}
- */
 function safeNumber(value, fallback = 0) {
   if (value === null || value === undefined || value === '') {
     return fallback;
@@ -102,12 +82,6 @@ function safeNumber(value, fallback = 0) {
   return Number.isFinite(num) ? num : fallback;
 }
 
-/**
- * Convert any value to a trimmed string.
- * @param {any} value
- * @param {string} fallback
- * @returns {string}
- */
 function safeString(value, fallback = '') {
   if (value === null || value === undefined) {
     return fallback;
@@ -115,11 +89,6 @@ function safeString(value, fallback = '') {
   return String(value).trim();
 }
 
-/**
- * Format date to dd/MM/yyyy.
- * @param {string|Date} raw
- * @returns {string}
- */
 function formatDateLabel(raw) {
   if (!raw) return '';
   const date = new Date(raw);
@@ -130,11 +99,6 @@ function formatDateLabel(raw) {
   return `${day}/${month}/${year}`;
 }
 
-/**
- * Format date-time for header.
- * @param {string|Date} raw
- * @returns {string}
- */
 function formatDateTimeLabel(raw) {
   if (!raw) return '';
   const date = new Date(raw);
@@ -147,11 +111,6 @@ function formatDateTimeLabel(raw) {
   return `${day}/${month}/${year} ${hour}:${minute}`;
 }
 
-/**
- * Format transaction type to Vietnamese.
- * @param {string} rawType
- * @returns {string}
- */
 function formatTransactionType(rawType) {
   const type = safeString(rawType).toLowerCase();
   if (type === 'income') return 'Thu nhập';
@@ -160,11 +119,6 @@ function formatTransactionType(rawType) {
   return safeString(rawType, 'Khác');
 }
 
-/**
- * Build range label from range object.
- * @param {Object} range
- * @returns {string}
- */
 function buildRangeLabel(range = {}) {
   const from = formatDateLabel(range.dateFrom);
   const to = formatDateLabel(range.dateTo);
@@ -175,11 +129,6 @@ function buildRangeLabel(range = {}) {
   return 'Tất cả';
 }
 
-/**
- * Normalize transaction data.
- * @param {Array} rawTransactions
- * @returns {Array}
- */
 function normalizeTransactions(rawTransactions) {
   if (!Array.isArray(rawTransactions)) return [];
   return rawTransactions.map((item) => {
@@ -196,12 +145,6 @@ function normalizeTransactions(rawTransactions) {
   });
 }
 
-/**
- * Normalize analytics data.
- * @param {Object} rawAnalytics
- * @param {Array} transactions
- * @returns {Object}
- */
 function normalizeAnalytics(rawAnalytics, transactions) {
   const analytics = rawAnalytics && typeof rawAnalytics === 'object' ? rawAnalytics : {};
   return {
@@ -212,11 +155,6 @@ function normalizeAnalytics(rawAnalytics, transactions) {
   };
 }
 
-/**
- * Normalize range data.
- * @param {Object} rawRange
- * @returns {Object}
- */
 function normalizeRange(rawRange) {
   const range = rawRange && typeof rawRange === 'object' ? rawRange : {};
   return {
@@ -226,11 +164,6 @@ function normalizeRange(rawRange) {
   };
 }
 
-/**
- * Configure worksheet for A4 printing.
- * @param {ExcelJS.Worksheet} worksheet
- * @param {number} [freezeRow]
- */
 function configureWorksheet(worksheet, freezeRow = 0) {
   worksheet.properties.defaultRowHeight = 15;
   worksheet.pageSetup = {
@@ -265,16 +198,6 @@ function configureWorksheet(worksheet, freezeRow = 0) {
   }
 }
 
-/**
- * Write a merged cell with style.
- * @param {ExcelJS.Worksheet} worksheet
- * @param {number} rowIndex
- * @param {number} startCol
- * @param {number} endCol
- * @param {string} value
- * @param {Object} style
- * @param {number} [height]
- */
 function writeMergedCell(worksheet, rowIndex, startCol, endCol, value, style, height) {
   const row = worksheet.getRow(rowIndex);
   if (height) row.height = height;
@@ -287,14 +210,6 @@ function writeMergedCell(worksheet, rowIndex, startCol, endCol, value, style, he
   cell.border = style.border;
 }
 
-/**
- * Set report header section.
- * @param {ExcelJS.Worksheet} worksheet
- * @param {number} rowIndex
- * @param {string} rangeLabel
- * @param {Object} analytics
- * @returns {number}
- */
 function setHeaderSection(worksheet, rowIndex, rangeLabel, analytics) {
   writeMergedCell(worksheet, rowIndex, 1, 7, 'BÁO CÁO TÀI CHÍNH CÁ NHÂN', STYLES.TITLE, 30);
   rowIndex += 1;
@@ -305,13 +220,6 @@ function setHeaderSection(worksheet, rowIndex, rangeLabel, analytics) {
   return rowIndex + 1;
 }
 
-/**
- * Set summary statistics section.
- * @param {ExcelJS.Worksheet} worksheet
- * @param {number} rowIndex
- * @param {Object} analytics
- * @returns {number}
- */
 function setSummarySection(worksheet, rowIndex, analytics) {
   writeMergedCell(worksheet, rowIndex, 1, 7, 'THỐNG KÊ TỔNG QUAN', STYLES.SECTION_TITLE, 20);
   rowIndex += 1;
@@ -347,13 +255,6 @@ function setSummarySection(worksheet, rowIndex, analytics) {
   return rowIndex + summaryData.length + 1;
 }
 
-/**
- * Set transactions table section.
- * @param {ExcelJS.Worksheet} worksheet
- * @param {number} rowIndex
- * @param {Array} transactions
- * @returns {number}
- */
 function setTransactionsSection(worksheet, rowIndex, transactions) {
   writeMergedCell(worksheet, rowIndex, 1, 7, 'CHI TIẾT GIAO DỊCH', STYLES.SECTION_TITLE, 20);
   rowIndex += 1;
@@ -422,22 +323,11 @@ function setTransactionsSection(worksheet, rowIndex, transactions) {
   return { rowIndex: rowIndex + 1, freezeRow: headerRowIndex };
 }
 
-/**
- * Set footer section.
- * @param {ExcelJS.Worksheet} worksheet
- * @param {number} rowIndex
- * @returns {number}
- */
 function setFooterSection(worksheet, rowIndex) {
   writeMergedCell(worksheet, rowIndex, 1, 7, '© 2026 QLyChiTieu - Báo cáo tài chính cá nhân', STYLES.FOOTER, 16);
   return rowIndex + 1;
 }
 
-/**
- * Calculate approximate character width for a string.
- * @param {string} text
- * @returns {number}
- */
 function calculateTextWidth(text) {
   if (!text) return 0;
   
@@ -453,10 +343,6 @@ function calculateTextWidth(text) {
   return width;
 }
 
-/**
- * Auto-fit column widths based on content with precise calculation.
- * @param {ExcelJS.Worksheet} worksheet
- */
 function autoFitColumns(worksheet) {
   worksheet.columns.forEach((column, colIndex) => {
     if (!column) return;
@@ -488,7 +374,6 @@ function autoFitColumns(worksheet) {
       maxWidth = Math.max(maxWidth, headerWidth);
     }
     
-    // Cột STT (0), Ngày (1), Loại (2), Ví (6) - kích thước nhỏ nhất
     const smallColumns = [0, 1, 2, 6];
     let padding;
     let minWidth;
@@ -499,12 +384,10 @@ function autoFitColumns(worksheet) {
       minWidth = 4;
       maxWidthLimit = 12;
     } else if (colIndex === 4) {
-      // Cột Mô tả - cần rộng hơn
       padding = 2;
       minWidth = 10;
       maxWidthLimit = 35;
     } else {
-      // Các cột khác
       padding = 1.5;
       minWidth = 6;
       maxWidthLimit = 25;
@@ -517,10 +400,6 @@ function autoFitColumns(worksheet) {
   });
 }
 
-/**
- * Auto-fit row heights based on content and wrap text with precise calculation.
- * @param {ExcelJS.Worksheet} worksheet
- */
 function autoFitRowHeights(worksheet) {
   worksheet.eachRow((row, rowNumber) => {
     let maxLines = 1;
@@ -553,12 +432,6 @@ function autoFitRowHeights(worksheet) {
   });
 }
 
-/**
- * Generate Excel file.
- * @param {Object} data
- * @param {Object} [options]
- * @returns {Promise<Blob>}
- */
 export async function generateExcel(data, options = {}) {
   try {
     validateExportData(data);
@@ -612,11 +485,6 @@ export async function generateExcel(data, options = {}) {
   }
 }
 
-/**
- * Download Excel file.
- * @param {Blob} blob
- * @param {Object} [range]
- */
 export function downloadExcel(blob, range = null) {
   if (!blob || !(blob instanceof Blob) || blob.size === 0) {
     throw new Error('File Excel không hợp lệ');

@@ -47,7 +47,6 @@ export function update(id, { name, email, password, avatar }) {
     vals.push(avatar);
   }
   if (fields.length > 0) {
-    // Check if updatedAt column exists before trying to update it
     const cols = db.prepare(`PRAGMA table_info(users)`).all();
     const hasUpdatedAt = cols.some((c) => c.name === 'updatedAt');
     if (hasUpdatedAt) {

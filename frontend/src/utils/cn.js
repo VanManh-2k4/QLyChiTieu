@@ -1,7 +1,3 @@
-/**
- * Lightweight class name merger utility.
- * Joins truthy class strings and nested arrays without extra dependencies.
- */
 export function cn(...inputs) {
   const classes = [];
   for (const input of inputs) {

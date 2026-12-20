@@ -50,7 +50,6 @@ export function ThemeTab({ selectedTheme, onSelectTheme }) {
                   )}
                 </div>
 
-                {/* Mini UI preview bar */}
                 <div
                   className="mt-4 overflow-hidden rounded-xl border p-3"
                   style={{

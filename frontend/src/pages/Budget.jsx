@@ -9,6 +9,11 @@ import {
 } from 'lucide-react';
 import api from '../services/api.js';
 import { formatNumberInput, formatVND, unformatNumberInput } from '../utils/format.js';
+import {
+  clampYearMonth,
+  getCurrentYear,
+  getMaxMonthForYear,
+} from '../utils/dateLimit.js';
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
 import {
@@ -176,26 +181,20 @@ export function Budget() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Kiểm soát hạn mức"
-        title="Ngân sách chi tiêu"
-        description="Thiết lập hạn mức theo từng danh mục, theo dõi tiến độ sử dụng và nhận gợi ý chi tiêu hằng ngày."
+        title="Ngân sách"
         actions={
           budgetInsights && (
             <Badge variant="primary" dot>
-              Kỳ hiện tại: Tháng {budgetInsights.month}/{budgetInsights.year}
+              Tháng {budgetInsights.month}/{budgetInsights.year}
             </Badge>
           )
         }
       />
 
-      {/* Create Budget Form */}
       <Card variant="glass">
         <CardHeader bordered>
           <div>
-            <CardTitle>Tạo ngân sách theo danh mục</CardTitle>
-            <CardDescription>
-              Gắn ngân sách với danh mục chi tiêu và ví liên kết để theo dõi tự động.
-            </CardDescription>
+            <CardTitle>Tạo ngân sách</CardTitle>
           </div>
         </CardHeader>
 
@@ -262,22 +261,41 @@ export function Budget() {
           <Select
             label="Tháng"
             value={form.month}
-            onChange={(e) => setForm((f) => ({ ...f, month: e.target.value }))}
+            onChange={(e) => {
+              const clamped = clampYearMonth(form.year, e.target.value);
+              setForm((f) => ({ ...f, month: String(clamped.month) }));
+            }}
           >
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                Tháng {i + 1}
-              </option>
-            ))}
+            {Array.from({ length: 12 }, (_, i) => {
+              const m = i + 1;
+              const disabled = m > getMaxMonthForYear(form.year);
+              return (
+                <option key={m} value={m} disabled={disabled}>
+                  Tháng {m}
+                </option>
+              );
+            })}
           </Select>
 
           <Input
             label="Năm"
             type="number"
             min={2000}
-            max={2100}
+            max={getCurrentYear()}
             value={form.year}
-            onChange={(e) => setForm((f) => ({ ...f, year: e.target.value }))}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '') {
+                setForm((f) => ({ ...f, year: '' }));
+                return;
+              }
+              const clamped = clampYearMonth(raw, form.month);
+              setForm((f) => ({
+                ...f,
+                year: String(clamped.year),
+                month: String(clamped.month),
+              }));
+            }}
           />
 
           <Button type="submit" loading={submitting} leftIcon={Plus} fullWidth>
@@ -286,7 +304,6 @@ export function Budget() {
         </form>
       </Card>
 
-      {/* Budget Cards List */}
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2">
           {Array.from({ length: 2 }).map((_, i) => (
@@ -297,7 +314,6 @@ export function Budget() {
         <EmptyState
           icon={Target}
           title="Chưa có ngân sách nào"
-          description="Tạo ngân sách đầu tiên ở biểu mẫu phía trên để bắt đầu kiểm soát chi tiêu."
         />
       ) : (
         <StaggerContainer className="grid gap-4 md:grid-cols-2">
@@ -417,7 +433,6 @@ export function Budget() {
         </StaggerContainer>
       )}
 
-      {/* Budget Insights Table */}
       {budgetInsights && (
         <Card variant="glass" padding="none" className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
@@ -516,7 +531,6 @@ export function Budget() {
         </Card>
       )}
 
-      {/* Budget Detail Modal */}
       <Modal
         open={detailOpen}
         onClose={() => setDetailOpen(false)}

@@ -19,6 +19,13 @@ import {
   unformatNumberInput,
 } from '../utils/format.js';
 import {
+  clampDateTimeLocal,
+  clampMonthString,
+  getCurrentDateTimeLocalString,
+  getCurrentMonthString,
+  getTodayDateString,
+} from '../utils/dateLimit.js';
+import {
   Badge,
   Button,
   Card,
@@ -432,9 +439,7 @@ export function Transactions() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Nhật ký thu chi"
         title="Giao dịch"
-        description="Theo dõi dòng tiền theo từng ngày trên lịch tháng và quản lý chi tiết từng khoản thu chi."
         actions={
           <Button
             leftIcon={Plus}
@@ -464,7 +469,6 @@ export function Transactions() {
         </div>
       )}
 
-      {/* Calendar + Selected Day Breakdown */}
       <div className="grid gap-6 xl:grid-cols-12">
         <Card variant="glass" className="xl:col-span-7">
           <CardHeader bordered>
@@ -490,8 +494,9 @@ export function Transactions() {
               <Input
                 type="month"
                 aria-label="Chọn tháng"
+                max={getCurrentMonthString()}
                 value={calendarMonth}
-                onChange={(e) => setCalendarMonth(e.target.value)}
+                onChange={(e) => setCalendarMonth(clampMonthString(e.target.value))}
               />
             </div>
           </CardHeader>
@@ -507,15 +512,22 @@ export function Transactions() {
           </div>
 
           <div className="mt-2 grid grid-cols-7 gap-1.5 sm:gap-2">
-            {calendarCells.map((cell, idx) =>
-              !cell ? (
-                <div key={`empty-${idx}`} className="h-14 rounded-xl bg-transparent sm:h-16" />
-              ) : (
+            {calendarCells.map((cell, idx) => {
+              if (!cell) {
+                return (
+                  <div key={`empty-${idx}`} className="h-14 rounded-xl bg-transparent sm:h-16" />
+                );
+              }
+              const isFutureDay = cell.key > getTodayDateString();
+              return (
                 <button
                   key={cell.key}
                   type="button"
-                  onClick={() => setSelectedDate(cell.key)}
-                  className="flex h-14 flex-col justify-between rounded-xl border p-1.5 text-left transition-all duration-150 sm:h-16 sm:p-2 ds-focus-ring"
+                  disabled={isFutureDay}
+                  onClick={() => !isFutureDay && setSelectedDate(cell.key)}
+                  className={`flex h-14 flex-col justify-between rounded-xl border p-1.5 text-left transition-all duration-150 sm:h-16 sm:p-2 ds-focus-ring ${
+                    isFutureDay ? 'cursor-not-allowed opacity-40' : ''
+                  }`}
                   style={
                     selectedDate === cell.key
                       ? {
@@ -556,12 +568,11 @@ export function Transactions() {
                     </div>
                   )}
                 </button>
-              )
-            )}
+              );
+            })}
           </div>
         </Card>
 
-        {/* Selected Day Panel */}
         <Card variant="glass" className="flex flex-col xl:col-span-5">
           <CardHeader bordered>
             <div>
@@ -622,8 +633,7 @@ export function Transactions() {
             {selectedDayTransactions.length === 0 ? (
               <EmptyState
                 icon={Receipt}
-                title="Không có giao dịch"
-                description="Ngày này chưa ghi nhận khoản thu hoặc chi nào."
+                title="Chưa có giao dịch"
                 className="py-8"
               />
             ) : (
@@ -673,7 +683,6 @@ export function Transactions() {
         </Card>
       </div>
 
-      {/* Paginated Ledger Table */}
       <Card variant="glass" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
           <div>
@@ -774,7 +783,6 @@ export function Transactions() {
         </div>
       </Card>
 
-      {/* Add Transaction Modal */}
       <Modal
         open={open}
         onClose={() => {
@@ -838,8 +846,9 @@ export function Transactions() {
             <Input
               label="Ngày giao dịch"
               type="datetime-local"
+              max={getCurrentDateTimeLocalString()}
               value={form.date}
-              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+              onChange={(e) => setForm((f) => ({ ...f, date: clampDateTimeLocal(e.target.value) }))}
             />
 
             <Input
@@ -996,7 +1005,6 @@ export function Transactions() {
         </form>
       </Modal>
 
-      {/* Delete Confirmation Modal */}
       <Modal
         open={Boolean(deleteConfirm)}
         onClose={() => setDeleteConfirm(null)}

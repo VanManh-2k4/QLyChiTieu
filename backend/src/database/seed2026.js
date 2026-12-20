@@ -1,15 +1,3 @@
-/**
- * Seed data cho tháng 1-6 năm 2026 theo yêu cầu:
- * - Thu nhập: 14-16 triệu/tháng
- * - Ngân sách: ăn uống, tiền nhà, đi lại, chi tiêu hàng ngày, mua sắm, giáo dục, y tế
- * - Tháng nào cũng có tiết kiệm
- * - Tháng nào cũng có vượt ngân sách
- *
- * Usage:
- *   node src/database/seed2026.js                # seed cho user đầu tiên
- *   node src/database/seed2026.js --force        # xóa data cũ trước khi seed
- *   node src/database/seed2026.js --user=user@test.com
- */
 import Database from 'better-sqlite3';
 import path from 'path';
 import { config } from '../config/index.js';
@@ -25,7 +13,6 @@ function parseArgs(argv) {
   return out;
 }
 
-// Deterministic PRNG
 function makeRng(seed) {
   let s = seed >>> 0;
   return function rng() {
@@ -55,7 +42,6 @@ function isoAt(year, month, day, hour = 9, minute = 0) {
   return d.toISOString();
 }
 
-// Kế hoạch chi tiêu theo yêu cầu - điều chỉnh hợp lý hơn
 const EXPENSE_PLAN = [
   { name: 'Ăn uống', monthly: 2_000_000, txCount: [6, 12], noteSamples: ['Cơm trưa văn phòng', 'Cà phê', 'Đi siêu thị', 'Cơm tối', 'Ăn sáng', 'Mua thực phẩm'] },
   { name: 'Tiền nhà', monthly: 2_500_000, txCount: [1, 1], noteSamples: ['Tiền thuê nhà'] },
@@ -66,7 +52,6 @@ const EXPENSE_PLAN = [
   { name: 'Y tế', monthly: 200_000, txCount: [0, 1], noteSamples: ['Mua thuốc', 'Dược phẩm'] },
 ];
 
-// Kế hoạch thu nhập 14-16 triệu
 const INCOME_PLAN = {
   salary: { name: 'Tiền lương', base: 12_000_000, day: 5, note: 'Lương tháng' },
   allowance: { name: 'Tiền phụ cấp', base: 800_000, day: 6, note: 'Phụ cấp' },
@@ -154,7 +139,6 @@ function seedUser(db, user, options) {
     if (!incomeIds[k] && fallbackIncome) incomeIds[k] = fallbackIncome.id;
   });
 
-  // Create savings account
   const savingsRow = db
     .prepare('INSERT INTO savings_accounts (userId, name, balance, createdAt) VALUES (?, ?, ?, ?)')
     .run(user.id, 'Quỹ tiết kiệm', 0, isoAt(2026, 1, 1, 8));
@@ -199,10 +183,9 @@ function seedUser(db, user, options) {
       const isCurrentMonth = year === today.getFullYear() && month === today.getMonth() + 1;
       const lastUsableDay = isCurrentMonth ? today.getDate() : daysInMonth;
 
-      // 1) Tạo ngân sách cho từng danh mục
       const monthlyBudgets = [];
       for (const cat of expenseCategories) {
-        const variation = 1 + (rng() * 0.2 - 0.1); // +/- 10%
+        const variation = 1 + (rng() * 0.2 - 0.1);
         const amount = roundMoney(cat.monthly * variation);
         if (amount <= 0) continue;
         insertBudget.run(user.id, cat.id, mainWallet.id, amount, month, year);
@@ -210,11 +193,9 @@ function seedUser(db, user, options) {
         monthlyBudgets.push({ ...cat, plannedAmount: amount });
       }
 
-      // 2) Thu nhập: 14-16 triệu
-      const targetIncome = 14_000_000 + Math.floor(rng() * 2_000_001); // 14M-16M
+      const targetIncome = 14_000_000 + Math.floor(rng() * 2_000_001);
       let monthIncome = 0;
 
-      // Lương cơ bản
       const salaryDay = Math.min(INCOME_PLAN.salary.day, lastUsableDay);
       if (salaryDay >= 1) {
         const salaryAmount = roundMoney(INCOME_PLAN.salary.base * (1 + (rng() * 0.1 - 0.05)));
@@ -232,7 +213,6 @@ function seedUser(db, user, options) {
         txCount += 1;
       }
 
-      // Phụ cấp
       const allowanceDay = Math.min(INCOME_PLAN.allowance.day, lastUsableDay);
       if (allowanceDay >= 1) {
         const allowanceAmount = roundMoney(INCOME_PLAN.allowance.base * (1 + (rng() * 0.2 - 0.1)));
@@ -250,7 +230,6 @@ function seedUser(db, user, options) {
         txCount += 1;
       }
 
-      // Thêm thu nhập phụ để đạt 14-16 triệu
       const deficit = targetIncome - monthIncome;
       if (deficit > 0 && lastUsableDay >= 10) {
         const extraAmount = roundMoney(Math.min(deficit, randInt(rng, INCOME_PLAN.extra.range[0], INCOME_PLAN.extra.range[1])));
@@ -270,7 +249,6 @@ function seedUser(db, user, options) {
         }
       }
 
-      // Thưởng ngẫu nhiên (30% các tháng)
       if (rng() < 0.3 && lastUsableDay >= 20) {
         const bonusAmount = roundMoney(randInt(rng, INCOME_PLAN.bonus.range[0], INCOME_PLAN.bonus.range[1]));
         insertTx.run(
@@ -287,24 +265,19 @@ function seedUser(db, user, options) {
         txCount += 1;
       }
 
-      // 3) Chi tiêu - Điều chỉnh hợp lý hơn
       const dailyExpenses = new Map();
       
-      // Tháng 6 chỉ tiêu 35-40% ngân sách (vì mới 8 ngày)
       const isJune = month === 6;
-      const juneMultiplier = isJune ? 0.35 + rng() * 0.05 : 1.0; // 35-40% cho tháng 6
+      const juneMultiplier = isJune ? 0.35 + rng() * 0.05 : 1.0;
       
-      // Chỉ vượt ngân sách ở 1-2 danh mục, và không vượt quá 120%
       const categoriesToExceed = pick(rng, monthlyBudgets.slice(0, 2));
 
       for (const b of monthlyBudgets) {
         const shouldExceed = categoriesToExceed.id === b.id;
-        // Vượt ngân sách: 105-120%, bình thường: 60-90%
         let usagePct = shouldExceed 
           ? 1.05 + rng() * 0.15 
           : 0.6 + rng() * 0.3;
         
-        // Áp dụng multiplier cho tháng 6
         usagePct *= juneMultiplier;
         
         const target = roundMoney(b.plannedAmount * usagePct);
@@ -357,10 +330,8 @@ function seedUser(db, user, options) {
         }
       }
 
-      // Insert transactions theo ngày
       for (let day = 1; day <= lastUsableDay; day++) {
         if (!dailyExpenses.has(day) || dailyExpenses.get(day).length === 0) {
-          // Tạo giao dịch nhỏ cho ngày không có
           const randomCategory = pick(rng, expenseCategories);
           const amount = roundMoney(50000 + rng() * 100000);
           const hour = randInt(rng, 9, 18);
@@ -393,7 +364,6 @@ function seedUser(db, user, options) {
         }
       }
 
-      // 4) Tạo notifications cho cảnh báo ngân sách
       for (const b of monthlyBudgets) {
         const spent = db
           .prepare(
@@ -406,7 +376,6 @@ function seedUser(db, user, options) {
         const spentAmount = Number(spent || 0);
         const usagePct = (spentAmount / b.plannedAmount) * 100;
 
-        // Cảnh báo khi vượt ngân sách
         if (usagePct > 100) {
           insertNotification.run(
             user.id,
@@ -415,7 +384,6 @@ function seedUser(db, user, options) {
             `Bạn đã tiêu ${usagePct.toFixed(0)}% ngân sách ${b.name} (${formatMoney(spentAmount)} / ${formatMoney(b.plannedAmount)})`
           );
         }
-        // Cảnh báo khi gần vượt ngân sách (>80%)
         else if (usagePct > 80) {
           insertNotification.run(
             user.id,
@@ -426,9 +394,8 @@ function seedUser(db, user, options) {
         }
       }
 
-      // 5) Tiết kiệm hàng tháng (20-30% thu nhập)
       if (lastUsableDay >= 7) {
-        const savingsRatio = 0.2 + rng() * 0.1; // 20-30%
+        const savingsRatio = 0.2 + rng() * 0.1;
         const depositAmount = roundMoney(monthIncome * savingsRatio);
         if (depositAmount >= 300_000) {
           const depositDay = Math.min(7 + randInt(rng, 0, 5), lastUsableDay);
@@ -444,7 +411,6 @@ function seedUser(db, user, options) {
           totalSavingsDeposit += depositAmount;
           transferCount += 1;
 
-          // Tạo notification cho tiến độ tiết kiệm
           insertNotification.run(
             user.id,
             'savings_progress',
@@ -454,7 +420,6 @@ function seedUser(db, user, options) {
         }
       }
 
-      // 5) Chốt tháng (chỉ tháng đã kết thúc)
       if (!isCurrentMonth) {
         insertActivity.run(
           user.id,
@@ -472,7 +437,6 @@ function seedUser(db, user, options) {
       }
     }
 
-    // Cập nhật số dư
     const netCash = totalIncome - totalExpense - totalSavingsDeposit;
     db.prepare('UPDATE wallets SET balance = ? WHERE id = ? AND userId = ?').run(
       Math.max(0, roundMoney(netCash)),

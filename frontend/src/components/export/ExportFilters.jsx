@@ -1,4 +1,12 @@
 import { Input, Select } from '../ui/index.js';
+import {
+  clampDateString,
+  clampYearMonth,
+  getCurrentMonth,
+  getCurrentYear,
+  getMaxMonthForYear,
+  getTodayDateString,
+} from '../../utils/dateLimit.js';
 
 function validateFilters(filters) {
   if (!filters || typeof filters !== 'object') {
@@ -9,6 +17,10 @@ function validateFilters(filters) {
   if (!validModes.includes(filters.mode)) {
     return { valid: false, error: 'Phạm vi không hợp lệ' };
   }
+
+  const today = getTodayDateString();
+  const currentYear = getCurrentYear();
+  const currentMonth = getCurrentMonth();
 
   if (filters.mode === 'day' && !filters.day) {
     return { valid: false, error: 'Vui lòng chọn ngày' };
@@ -26,12 +38,24 @@ function validateFilters(filters) {
     return { valid: false, error: 'Định dạng ngày không hợp lệ (YYYY-MM-DD)' };
   }
 
+  if (filters.mode === 'day' && filters.day > today) {
+    return { valid: false, error: 'Không thể chọn ngày trong tương lai' };
+  }
+
   if (filters.month && (filters.month < 1 || filters.month > 12)) {
     return { valid: false, error: 'Tháng phải từ 1 đến 12' };
   }
 
-  if (filters.year && (filters.year < 2000 || filters.year > 2100)) {
-    return { valid: false, error: 'Năm phải từ 2000 đến 2100' };
+  if (filters.year && (filters.year < 2000 || filters.year > currentYear)) {
+    return { valid: false, error: `Năm phải từ 2000 đến ${currentYear}` };
+  }
+
+  if (
+    filters.mode === 'month' &&
+    Number(filters.year) === currentYear &&
+    Number(filters.month) > currentMonth
+  ) {
+    return { valid: false, error: 'Không thể chọn tháng trong tương lai' };
   }
 
   return { valid: true, error: null };
@@ -45,9 +69,11 @@ export default function ExportFilters({ filters, onChange, disabled = false, err
   const validation = validateFilters(filters);
   const hasError = error || !validation.valid;
 
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
-  const currentDate = new Date().toISOString().slice(0, 10);
+  const currentYear = getCurrentYear();
+  const currentMonth = getCurrentMonth();
+  const currentDate = getTodayDateString();
+  const selectedYear = filters.year || currentYear;
+  const maxMonth = getMaxMonthForYear(selectedYear);
 
   return (
     <div className="space-y-4">
@@ -68,8 +94,9 @@ export default function ExportFilters({ filters, onChange, disabled = false, err
           <Input
             label="Ngày"
             type="date"
+            max={currentDate}
             value={filters.day || currentDate}
-            onChange={(e) => handleChange('day', e.target.value)}
+            onChange={(e) => handleChange('day', clampDateString(e.target.value))}
             disabled={disabled}
           />
         )}
@@ -79,23 +106,32 @@ export default function ExportFilters({ filters, onChange, disabled = false, err
             <Select
               label="Tháng"
               value={filters.month || currentMonth}
-              onChange={(e) => handleChange('month', Number(e.target.value))}
+              onChange={(e) => {
+                const clamped = clampYearMonth(selectedYear, e.target.value);
+                onChange({ ...filters, month: clamped.month });
+              }}
               disabled={disabled}
             >
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  Tháng {i + 1}
-                </option>
-              ))}
+              {Array.from({ length: 12 }, (_, i) => {
+                const m = i + 1;
+                return (
+                  <option key={m} value={m} disabled={m > maxMonth}>
+                    Tháng {m}
+                  </option>
+                );
+              })}
             </Select>
             <Input
               label="Năm"
               type="number"
-              value={filters.year || currentYear}
-              onChange={(e) => handleChange('year', Number(e.target.value))}
+              value={selectedYear}
+              onChange={(e) => {
+                const clamped = clampYearMonth(e.target.value, filters.month || currentMonth);
+                onChange({ ...filters, year: clamped.year, month: clamped.month });
+              }}
               disabled={disabled}
               min={2000}
-              max={2100}
+              max={currentYear}
             />
           </>
         )}
@@ -104,11 +140,14 @@ export default function ExportFilters({ filters, onChange, disabled = false, err
           <Input
             label="Năm"
             type="number"
-            value={filters.year || currentYear}
-            onChange={(e) => handleChange('year', Number(e.target.value))}
+            value={selectedYear}
+            onChange={(e) => {
+              const clamped = clampYearMonth(e.target.value, 1);
+              handleChange('year', clamped.year);
+            }}
             disabled={disabled}
             min={2000}
-            max={2100}
+            max={currentYear}
           />
         )}
       </div>

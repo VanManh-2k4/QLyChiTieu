@@ -176,7 +176,6 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
       {...sidebarPointerProps}
       className="relative flex h-full flex-col overflow-hidden bg-[#0b1120] text-slate-100"
     >
-      {/* Real-time cursor spotlight inside sidebar */}
       {!isMobile && (
         <div
           aria-hidden="true"
@@ -188,7 +187,6 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
           }}
         />
       )}
-      {/* Subtle ambient glow inside sidebar */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full opacity-25 blur-3xl"
@@ -200,7 +198,6 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
         style={{ backgroundImage: 'var(--app-gradient-savings)' }}
       />
 
-      {/* Brand */}
       <div
         className={cn(
           'relative flex h-[72px] shrink-0 items-center border-b border-white/10',
@@ -247,7 +244,6 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
         )}
       </div>
 
-      {/* Navigation Groups */}
       <nav
         aria-label="Điều hướng chính"
         className="relative flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-5 ds-scrollbar"
@@ -283,7 +279,6 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
         ))}
       </nav>
 
-      {/* Sidebar Footer / Collapse Toggle */}
       {!isMobile && (
         <div className="relative shrink-0 border-t border-white/10 p-3">
           <button
@@ -373,18 +368,15 @@ export function MainLayout() {
       try {
         localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
       } catch {
-        // Ignore storage errors
       }
       return next;
     });
   };
 
-  // Auto-close mobile drawer whenever route changes
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
-  // Lock body scroll when mobile drawer is open
   useEffect(() => {
     if (!isMobileMenuOpen) return undefined;
     const prev = document.body.style.overflow;
@@ -400,7 +392,6 @@ export function MainLayout() {
   return (
     <div data-ds="" className="relative min-h-screen ds-mesh-bg text-app-text">
       <GlobalPointerAura />
-      {/* Desktop Sidebar */}
       <motion.aside
         initial={false}
         animate={{ width: isCollapsed ? 80 : 264 }}
@@ -413,7 +404,6 @@ export function MainLayout() {
         />
       </motion.aside>
 
-      {/* Mobile Drawer Overlay */}
       <AnimatePresence>
         {isMobileMenuOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
@@ -442,14 +432,12 @@ export function MainLayout() {
         )}
       </AnimatePresence>
 
-      {/* Main Column */}
       <div
         className={cn(
           'flex min-h-screen flex-col transition-[padding-left] duration-300 ease-ds-spring',
           isCollapsed ? 'lg:pl-[80px]' : 'lg:pl-[264px]'
         )}
       >
-        {/* Sticky Glass Header */}
         <header className="sticky top-0 z-30 h-[72px] shrink-0 border-b border-app-border ds-glass">
           <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
@@ -508,7 +496,6 @@ export function MainLayout() {
           </div>
         </header>
 
-        {/* Page Content with Fade + Slide transition */}
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div

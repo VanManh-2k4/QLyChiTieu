@@ -7,7 +7,6 @@ function Gate() {
   const { pathname } = useLocation();
   const { isAuthenticated, loading } = useAuth();
 
-  // Show loading state while verifying token
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center ds-mesh-bg">
@@ -16,12 +15,10 @@ function Gate() {
     );
   }
 
-  // Redirect authenticated users away from login/register/forgot-password/reset-password pages
   if ((pathname === '/login' || pathname === '/register' || pathname === '/forgot-password' || pathname === '/reset-password') && isAuthenticated) {
     return <Navigate to="/" replace />;
   }
 
-  // Redirect unauthenticated users to login (except for login/register/forgot-password/reset-password pages)
   if (!isAuthenticated && pathname !== '/login' && pathname !== '/register' && pathname !== '/forgot-password' && pathname !== '/reset-password') {
     return <Navigate to="/login" replace />;
   }

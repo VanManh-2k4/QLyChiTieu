@@ -1,8 +1,3 @@
-/**
- * Toast Notification Component
- * Displays success/error/warning/info messages with auto-dismiss & smooth stacking.
- * @module components/Toast
- */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -93,9 +88,6 @@ function ToastItem({ type = 'info', message, duration = 5000, onClose }) {
   );
 }
 
-/**
- * Standalone Toast component (fixed top-right).
- */
 export function Toast({ type = 'info', message, duration = 5000, onClose }) {
   return (
     <div className="pointer-events-none fixed right-4 top-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm justify-end">
@@ -104,9 +96,6 @@ export function Toast({ type = 'info', message, duration = 5000, onClose }) {
   );
 }
 
-/**
- * Toast container — properly stacks multiple toasts without overlap.
- */
 export function ToastContainer({ toasts = [], removeToast }) {
   return (
     <div
@@ -130,9 +119,6 @@ export function ToastContainer({ toasts = [], removeToast }) {
 
 let toastIdCounter = 0;
 
-/**
- * Custom hook for toast notifications.
- */
 export function useToast() {
   const [toasts, setToasts] = useState([]);
 

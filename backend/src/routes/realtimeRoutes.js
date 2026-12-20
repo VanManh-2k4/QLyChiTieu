@@ -37,7 +37,6 @@ router.get('/', (req, res) => {
 
   addRealtimeClient(user.id, res);
 
-  // Send initial handshake event
   res.write(
     `event: connected\ndata: ${JSON.stringify({
       ok: true,
@@ -46,7 +45,6 @@ router.get('/', (req, res) => {
     })}\n\n`
   );
 
-  // Heartbeat keep-alive every 25s
   const heartbeat = setInterval(() => {
     try {
       res.write(`: ping ${Date.now()}\n\n`);

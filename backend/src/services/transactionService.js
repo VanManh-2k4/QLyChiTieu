@@ -7,6 +7,19 @@ import { toSqlDate } from '../utils/date.js';
 import { logActivity } from './historyService.js';
 import * as notificationService from './notificationService.js';
 
+function assertNotFutureDate(txDate) {
+  if (!(txDate instanceof Date) || Number.isNaN(txDate.getTime())) {
+    const err = new Error('Ngày giao dịch không hợp lệ');
+    err.status = 400;
+    throw err;
+  }
+  if (txDate.getTime() > Date.now() + 60000) {
+    const err = new Error('Không thể chọn ngày giao dịch trong tương lai');
+    err.status = 400;
+    throw err;
+  }
+}
+
 export function createTransaction(userId, body) {
   const { walletId, categoryId, type, amount, note, date } = body;
   const wallet = walletRepository.findByIdForUser(walletId, userId);
@@ -28,13 +41,13 @@ export function createTransaction(userId, body) {
   }
 
   const txDate = date ? new Date(date) : new Date();
+  assertNotFutureDate(txDate);
   const txMonth = txDate.getMonth() + 1;
   const txYear = txDate.getFullYear();
 
   const db = getDb();
   const run = db.transaction(() => {
     if (type === 'expense') {
-      // Phải có ngân sách cho danh mục thì mới cho phép thêm giao dịch chi tiêu
       const budget = budgetRepository.findByUserCategoryMonthYear(
         userId,
         categoryId,
@@ -46,7 +59,6 @@ export function createTransaction(userId, body) {
         err.status = 400;
         throw err;
       }
-      // Kiểm tra số dư ví trước khi chi tiêu
       const walletBalance = Number(wallet.balance);
       const expenseAmount = Number(amount);
       if (walletBalance <= 0) {
@@ -59,7 +71,6 @@ export function createTransaction(userId, body) {
         err.status = 400;
         throw err;
       }
-      // Trừ tiền từ ví khi chi tiêu
       walletRepository.adjustBalance(walletId, -amount);
     } else {
       walletRepository.adjustBalance(walletId, amount);
@@ -87,7 +98,6 @@ export function createTransaction(userId, body) {
     occurredAt: created.date,
   });
 
-  // Check budget status and create notifications for expenses
   if (type === 'expense') {
     checkBudgetNotifications(userId, categoryId, txMonth, txYear, category.name);
   }
@@ -145,6 +155,7 @@ export function updateTransaction(userId, transactionId, body) {
   }
 
   const txDate = date ? new Date(date) : new Date();
+  assertNotFutureDate(txDate);
   const txMonth = txDate.getMonth() + 1;
   const txYear = txDate.getFullYear();
 
@@ -164,14 +175,12 @@ export function updateTransaction(userId, transactionId, body) {
       }
     }
 
-    // Hoàn tác thay đổi balance cũ
     if (existing.type === 'expense') {
       walletRepository.adjustBalance(existing.walletId, Number(existing.amount));
     } else {
       walletRepository.adjustBalance(existing.walletId, -Number(existing.amount));
     }
 
-    // Áp dụng thay đổi balance mới
     if (type === 'expense') {
       walletRepository.adjustBalance(walletId, -amount);
     } else {
@@ -200,7 +209,6 @@ export function updateTransaction(userId, transactionId, body) {
     occurredAt: updated.date,
   });
 
-  // Check budget status and create notifications for expenses
   if (type === 'expense') {
     checkBudgetNotifications(userId, categoryId, txMonth, txYear, category.name);
   }
@@ -218,7 +226,6 @@ export function deleteTransaction(userId, transactionId) {
 
   const db = getDb();
   const run = db.transaction(() => {
-    // Hoàn tác balance
     if (existing.type === 'expense') {
       walletRepository.adjustBalance(existing.walletId, Number(existing.amount));
     } else {
@@ -248,7 +255,6 @@ export function deleteTransaction(userId, transactionId) {
     occurredAt: existing.date,
   });
 
-  // Check budget status after deletion (for expenses)
   if (existing.type === 'expense') {
     const txDate = existing.date ? new Date(existing.date) : new Date();
     const txMonth = txDate.getMonth() + 1;
@@ -272,7 +278,6 @@ function checkBudgetNotifications(userId, categoryId, month, year, categoryName)
   const db = getDb();
 
   if (exceeded) {
-    // Check if we already sent an exceeded notification for this category
     const existingExceededNotification = db.prepare(`
       SELECT * FROM notifications 
       WHERE userId = ? 
@@ -293,13 +298,11 @@ function checkBudgetNotifications(userId, categoryId, month, year, categoryName)
       });
     }
   } else if (percentUsed >= 80) {
-    // Determine milestone reached
     let milestone = 80;
     if (percentUsed >= 95) milestone = 95;
     else if (percentUsed >= 90) milestone = 90;
     else if (percentUsed >= 85) milestone = 85;
     
-    // Check if we already sent a notification for this specific milestone
     const existingMilestoneNotification = db.prepare(`
       SELECT * FROM notifications 
       WHERE userId = ? 
@@ -310,7 +313,6 @@ function checkBudgetNotifications(userId, categoryId, month, year, categoryName)
       ORDER BY createdAt DESC LIMIT 1
     `).get(userId, `%${categoryName}%chạm mốc ${milestone}%`, year, month);
 
-    // Only create notification if we haven't sent one for this specific milestone yet
     if (!existingMilestoneNotification) {
       notificationService.createNotification({
         userId,

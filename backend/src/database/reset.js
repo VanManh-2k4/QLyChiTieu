@@ -10,11 +10,9 @@ export function resetDatabase() {
 
   console.log('Starting database reset...');
 
-  // Disable foreign key constraints temporarily for easier deletion
   db.pragma('foreign_keys = OFF');
 
   try {
-    // Clear all user-generated data
     console.log('Clearing transactions...');
     db.prepare('DELETE FROM transactions').run();
 
@@ -39,15 +37,11 @@ export function resetDatabase() {
     console.log('Clearing backup codes...');
     db.prepare('DELETE FROM user_backup_codes').run();
 
-    // Reset wallets to 0 balance
     console.log('Resetting wallet balances...');
     db.prepare('UPDATE wallets SET balance = 0 WHERE isDeleted = 0').run();
 
-    // Re-enable foreign key constraints
     db.pragma('foreign_keys = ON');
 
-    // Keep test user and categories - they are part of the initial state
-    // Verify test user exists, if not recreate it
     const testUserExists = db
       .prepare('SELECT id FROM users WHERE email = ?')
       .get('user@test.com');
@@ -58,14 +52,7 @@ export function resetDatabase() {
       const insertUser = db.prepare(
         'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)'
       );
-      const info = insertUser.run('User', 'user@test.com', hash, 'user');
-
-      // Add wallets for test user
-      const insertWallet = db.prepare(`
-        INSERT INTO wallets (userId, name, balance) VALUES (?, ?, ?)
-      `);
-      insertWallet.run(info.lastInsertRowid, 'Ví chính', 0);
-      insertWallet.run(info.lastInsertRowid, 'Ví tiền mặt', 0);
+      insertUser.run('User', 'user@test.com', hash, 'user');
     }
 
     console.log('✓ Database reset successfully!');

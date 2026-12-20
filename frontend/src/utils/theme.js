@@ -263,7 +263,6 @@ export function applyTheme(themeId) {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme.id);
   } catch {
-    // Ignore storage errors (private mode / quota)
   }
   return theme;
 }

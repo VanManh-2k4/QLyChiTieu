@@ -8,7 +8,6 @@ import * as notificationService from './notificationService.js';
 export function listGoals(userId, status = null) {
   const goals = goalRepository.listForUser(userId, status);
   
-  // Add calculated stats to each goal
   return goals.map(goal => {
     const stats = calculateGoalStats(goal);
     return {
@@ -37,25 +36,10 @@ export function createGoal(userId, goalData) {
     throw new Error(error.details[0].message);
   }
   
-  // Kiểm tra ví có tồn tại
   const wallet = walletRepository.findByIdForUser(value.walletId, userId);
   if (!wallet) {
     const err = new Error('Ví không tồn tại. Vui lòng chọn ví khác.');
     err.status = 404;
-    throw err;
-  }
-  
-  // Kiểm tra số dư ví so với mục tiêu
-  const walletBalance = Number(wallet.balance);
-  const targetAmount = Number(value.targetAmount);
-  if (walletBalance <= 0) {
-    const err = new Error(`Ví "${wallet.name}" không có tiền. Không thể tạo mục tiêu tiết kiệm.`);
-    err.status = 400;
-    throw err;
-  }
-  if (walletBalance < targetAmount) {
-    const err = new Error(`Ví "${wallet.name}" chỉ có ${walletBalance.toLocaleString('vi-VN')}đ, không đủ để đặt mục tiêu ${targetAmount.toLocaleString('vi-VN')}đ. Hãy chọn mức mục tiêu thấp hơn.`);
-    err.status = 400;
     throw err;
   }
   
@@ -66,7 +50,6 @@ export function createGoal(userId, goalData) {
   
   const stats = calculateGoalStats(goal);
   
-  // Log activity
   logActivity({
     userId,
     actionType: 'goal_created',
@@ -93,7 +76,6 @@ export function updateGoal(id, userId, updates) {
     throw new Error('Goal not found');
   }
   
-  // Update status based on progress
   const stats = calculateGoalStats(goal);
   const newStatus = determineStatus(goal, stats);
   if (newStatus !== goal.status) {
@@ -102,7 +84,6 @@ export function updateGoal(id, userId, updates) {
   
   const finalGoal = goalRepository.getById(id, userId);
   
-  // Log activity
   logActivity({
     userId,
     actionType: 'goal_updated',
@@ -126,7 +107,6 @@ export function deleteGoal(id, userId) {
   
   const db = getDb();
   const run = db.transaction(() => {
-    // Refund remaining balance to wallet
     if (goal.currentAmount > 0) {
       const wallet = walletRepository.findByIdForUser(goal.walletId, userId);
       if (wallet) {
@@ -140,7 +120,6 @@ export function deleteGoal(id, userId) {
   });
   run();
   
-  // Log activity
   logActivity({
     userId,
     actionType: 'goal_deleted',
@@ -167,7 +146,6 @@ export function addFunds(id, userId, transactionData) {
   
   const db = getDb();
   const result = db.transaction(() => {
-    // Check wallet balance
     const wallet = walletRepository.findByIdForUser(goal.walletId, userId);
     if (!wallet) {
       throw new Error('Wallet not found');
@@ -179,16 +157,13 @@ export function addFunds(id, userId, transactionData) {
       throw err;
     }
     
-    // Deduct from wallet
     walletRepository.update(goal.walletId, userId, {
       balance: wallet.balance - value.amount
     });
     
-    // Add to goal
     const newAmount = goal.currentAmount + value.amount;
     goalRepository.updateCurrentAmount(id, userId, newAmount);
     
-    // Record transaction
     goalRepository.createTransaction({
       goalId: id,
       userId,
@@ -198,7 +173,6 @@ export function addFunds(id, userId, transactionData) {
       note: value.note
     });
     
-    // Log activity inside transaction
     logActivity({
       userId,
       actionType: 'goal_deposit',
@@ -209,7 +183,6 @@ export function addFunds(id, userId, transactionData) {
       amount: value.amount,
     });
     
-    // Update status inside transaction
     const updatedGoal = goalRepository.getById(id, userId);
     const stats = calculateGoalStats(updatedGoal);
     const newStatus = determineStatus(updatedGoal, stats);
@@ -218,7 +191,6 @@ export function addFunds(id, userId, transactionData) {
     return { wallet, goal, updatedGoal, stats };
   })();
 
-  // Check for progress milestones and create notifications (outside transaction as it's optional)
   checkGoalProgressNotifications(userId, result.updatedGoal, result.stats);
   
   const finalGoal = goalRepository.getById(id, userId);
@@ -253,7 +225,6 @@ export function withdrawFunds(id, userId, transactionData) {
   
   const db = getDb();
   const result = db.transaction(() => {
-    // Add to wallet
     const wallet = walletRepository.findByIdForUser(goal.walletId, userId);
     if (!wallet) {
       throw new Error('Wallet not found');
@@ -262,11 +233,9 @@ export function withdrawFunds(id, userId, transactionData) {
       balance: wallet.balance + value.amount
     });
     
-    // Deduct from goal
     const newAmount = goal.currentAmount - value.amount;
     goalRepository.updateCurrentAmount(id, userId, newAmount);
     
-    // Record transaction
     goalRepository.createTransaction({
       goalId: id,
       userId,
@@ -276,7 +245,6 @@ export function withdrawFunds(id, userId, transactionData) {
       note: value.note
     });
     
-    // Log activity inside transaction
     logActivity({
       userId,
       actionType: 'goal_withdraw',
@@ -287,7 +255,6 @@ export function withdrawFunds(id, userId, transactionData) {
       amount: value.amount,
     });
     
-    // Update status inside transaction
     const updatedGoal = goalRepository.getById(id, userId);
     const stats = calculateGoalStats(updatedGoal);
     const newStatus = determineStatus(updatedGoal, stats);
@@ -321,7 +288,6 @@ export function getGoalAnalysis(userId) {
   return goalRepository.getGoalAnalysis(userId);
 }
 
-// Helper functions
 function calculateGoalStats(goal) {
   const progress = goal.targetAmount > 0 
     ? (goal.currentAmount / goal.targetAmount) * 100 
@@ -333,7 +299,6 @@ function calculateGoalStats(goal) {
   const targetDate = new Date(goal.targetDate);
   const daysRemaining = Math.ceil((targetDate - now) / (1000 * 60 * 60 * 24));
   
-  // Calculate required daily/monthly savings
   let dailyRequired = 0;
   let monthlyRequired = 0;
   
@@ -352,12 +317,10 @@ function calculateGoalStats(goal) {
 }
 
 function determineStatus(goal, stats) {
-  // Chỉ báo completed khi currentAmount thực sự >= targetAmount
   if (goal.currentAmount >= goal.targetAmount && goal.targetAmount > 0) {
     return 'completed';
   }
   
-  // Chỉ báo overdue khi chưa hoàn thành và deadline đã qua
   if (stats.daysRemaining < 0) {
     return 'overdue';
   }
@@ -369,15 +332,11 @@ function checkGoalProgressNotifications(userId, goal, stats) {
   const progress = stats.progress;
   const milestones = [25, 50, 75, 100];
   
-  // Check each milestone individually
   for (const milestone of milestones) {
-    // Check if we've just reached this milestone (within the milestone range)
-    // For example, if milestone is 50%, we want to notify when progress goes from <50% to >=50%
-    const milestoneRange = milestone - 5; // 5% range before the milestone
+    const milestoneRange = milestone - 5;
     const justReachedMilestone = progress >= milestone && progress < milestone + 5;
     
     if (justReachedMilestone) {
-      // Check if we've already sent a notification for this specific milestone
       const db = getDb();
       const existingNotification = db.prepare(`
         SELECT * FROM notifications 
@@ -387,7 +346,6 @@ function checkGoalProgressNotifications(userId, goal, stats) {
         ORDER BY createdAt DESC LIMIT 1
       `).get(userId, `%chạm mốc ${milestone}% của mục tiêu ${goal.name}%`);
 
-      // Also check for completion notification
       const completionNotification = milestone === 100 ? db.prepare(`
         SELECT * FROM notifications 
         WHERE userId = ? 
@@ -396,7 +354,6 @@ function checkGoalProgressNotifications(userId, goal, stats) {
         ORDER BY createdAt DESC LIMIT 1
       `).get(userId, `%hoàn thành mục tiêu ${goal.name}%`) : null;
 
-      // Only create notification if we haven't sent one for this milestone yet
       if (!existingNotification && !completionNotification) {
         if (milestone === 100) {
           notificationService.createNotification({

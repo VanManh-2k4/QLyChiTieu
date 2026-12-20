@@ -58,7 +58,21 @@ export function list(userId) {
   return rows.map((b) => enrichWithSpend(b, userId));
 }
 
+function assertNotFuturePeriod(month, year) {
+  const m = Number(month);
+  const y = Number(year);
+  const now = new Date();
+  const curYear = now.getFullYear();
+  const curMonth = now.getMonth() + 1;
+  if (y > curYear || (y === curYear && m > curMonth)) {
+    const err = new Error('Không thể thiết lập ngân sách cho tháng/năm trong tương lai');
+    err.status = 400;
+    throw err;
+  }
+}
+
 export function create(userId, data) {
+  assertNotFuturePeriod(data.month, data.year);
   const cat = categoryRepository.findById(data.categoryId, userId);
   if (!cat || cat.type !== 'expense') {
     const err = new Error('Budget requires an expense category');
@@ -71,7 +85,6 @@ export function create(userId, data) {
     err.status = 404;
     throw err;
   }
-  // Kiểm tra số dư ví
   const walletBalance = Number(wallet.balance);
   const budgetAmount = Number(data.amount);
   if (walletBalance <= 0) {
@@ -136,17 +149,17 @@ export function update(userId, id, data) {
   const nextCategoryId = data.categoryId !== undefined ? Number(data.categoryId) : Number(existing.categoryId);
   const nextMonth = data.month !== undefined ? Number(data.month) : Number(existing.month);
   const nextYear = data.year !== undefined ? Number(data.year) : Number(existing.year);
+  assertNotFuturePeriod(nextMonth, nextYear);
   const currentWalletId = Number(existing.walletId);
   const currentAmount = Number(existing.amount);
 
-  if (nextWalletId !== currentWalletId || nextAmount !== currentAmount) {
+  if (nextWalletId !== currentWalletId) {
     const nextWallet = walletRepository.findByIdForUser(nextWalletId, userId);
     if (!nextWallet) {
       const err = new Error('Wallet not found');
       err.status = 404;
       throw err;
     }
-
   }
   try {
     const db = getDb();
@@ -198,7 +211,6 @@ export function remove(userId, id) {
     : null;
   const walletName = existing.walletName || wallet?.name || 'Không xác định';
 
-  // Mô hình hiện đại: không hoàn tiền về ví khi xóa ngân sách
   const run = db.transaction(() => {
     budgetRepository.remove(id, userId);
   });

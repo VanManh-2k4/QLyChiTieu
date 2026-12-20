@@ -1,9 +1,5 @@
 import { AlertTriangle, Bell, PartyPopper, TrendingUp } from 'lucide-react';
 
-/**
- * Parse percentage, amount, category and goal names from a notification message.
- * Preserves existing regex matching logic verbatim.
- */
 export function parseNotificationDetails(notification) {
   const details = {
     type: notification.type,

@@ -54,7 +54,6 @@ export function removeAccount(userId, id) {
       if (last) {
         wallet = walletRepository.findByIdForUser(last.walletId, userId);
       }
-      // Fallback: pick the first available wallet for the user
       if (!wallet) {
         const wallets = walletRepository.listByUser(userId);
         if (!wallets || wallets.length === 0) {
@@ -65,7 +64,6 @@ export function removeAccount(userId, id) {
         wallet = wallets[0];
       }
 
-      // Move the balance back to wallet and record a withdraw transfer
       walletRepository.adjustBalance(wallet.id, existing.balance);
       savingsRepository.adjustSavingsBalance(id, -existing.balance);
       savingsRepository.insertTransfer({
@@ -85,7 +83,6 @@ export function removeAccount(userId, id) {
       });
     }
 
-    // Soft-delete the savings account
     savingsRepository.softDeleteAccount(id, userId);
     logActivity({
       userId,

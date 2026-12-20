@@ -33,7 +33,6 @@ export function RealtimeProvider({ children }) {
         try {
           sub.callback(eventPayload);
         } catch {
-          // Ignore subscriber errors
         }
       }
     }
@@ -58,7 +57,6 @@ export function RealtimeProvider({ children }) {
         setLastEvent(parsed);
         notifySubscribers(parsed);
       } catch {
-        // Ignore malformed SSE frame
       }
     };
 
@@ -66,7 +64,6 @@ export function RealtimeProvider({ children }) {
     source.addEventListener('update', handleUpdate);
     source.onopen = () => setConnected(true);
     source.onerror = () => {
-      // EventSource automatically retries with backoff
       setConnected(false);
     };
 
@@ -121,10 +118,6 @@ export function useRealtimeStatus() {
   return { connected, lastEvent };
 }
 
-/**
- * Subscribe to real-time updates for one or more domains (e.g. ['dashboard', 'transactions']).
- * Automatically debounces rapid bursts and avoids stale closures.
- */
 export function useRealtime(domains, onUpdate, { debounceMs = 120, enabled = true } = {}) {
   const { subscribe } = useContext(RealtimeContext);
   const callbackRef = useRef(onUpdate);

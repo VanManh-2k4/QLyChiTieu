@@ -224,12 +224,10 @@ export function initDb() {
 }
 
 function migrate(db) {
-  // Enforce case-insensitive uniqueness for email
   db.exec(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_nocase ON users(email COLLATE NOCASE);`
   );
 
-  // Add 2FA-related columns for existing databases created before this feature
   const userCols = db.prepare(`PRAGMA table_info(users)`).all();
   const hasCol = (name) => userCols.some((c) => c.name === name);
 
@@ -253,12 +251,10 @@ function migrate(db) {
     db.exec(`UPDATE users SET updatedAt = createdAt WHERE updatedAt IS NULL;`);
   }
 
-  // Migrate categories to add userId for existing databases
   const categoryCols = db.prepare(`PRAGMA table_info(categories)`).all();
   const hasCategoryUserId = categoryCols.some((c) => c.name === 'userId');
   if (!hasCategoryUserId) {
     db.exec(`ALTER TABLE categories ADD COLUMN userId INTEGER;`);
-    // Assign existing categories to the first user
     db.exec(`
       UPDATE categories
       SET userId = (
@@ -266,8 +262,6 @@ function migrate(db) {
       )
       WHERE userId IS NULL
     `);
-    // Add foreign key constraint (SQLite doesn't support adding FK directly, need to recreate table)
-    // For now, we'll rely on application-level validation
   }
 
   const budgetCols = db.prepare(`PRAGMA table_info(budgets)`).all();
@@ -287,23 +281,7 @@ function migrate(db) {
     `);
   }
 
-  // Ensure each user has a cash wallet for easy physical money tracking.
-  db.exec(`
-    INSERT INTO wallets (userId, name, balance)
-    SELECT u.id, 'Ví tiền mặt', 0
-    FROM users u
-    WHERE u.isDeleted = 0
-      AND NOT EXISTS (
-        SELECT 1
-        FROM wallets w
-        WHERE w.userId = u.id
-          AND w.isDeleted = 0
-          AND LOWER(w.name) = LOWER('Ví tiền mặt')
-      )
-  `);
-
   ensurePresetCategories(db);
-  // Wallet balance is maintained by services (transactions, budgets, savings). Never reset on startup.
 }
 
 function seedIfNeeded(db) {
@@ -315,13 +293,7 @@ function seedIfNeeded(db) {
   const insertUser = db.prepare(
     'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)'
   );
-  const info = insertUser.run('User', 'user@test.com', hash, 'user');
-
-  const insertWallet = db.prepare(`
-    INSERT INTO wallets (userId, name, balance) VALUES (?, ?, ?)
-  `);
-  insertWallet.run(info.lastInsertRowid, 'Ví chính', 0);
-  insertWallet.run(info.lastInsertRowid, 'Ví tiền mặt', 0);
+  insertUser.run('User', 'user@test.com', hash, 'user');
 
   ensurePresetCategories(db);
 }
@@ -348,7 +320,6 @@ export function ensurePresetCategories(db) {
     ['Tiền hoàn', 'income'],
   ];
 
-  // Get all users
   const users = db.prepare('SELECT id FROM users WHERE isDeleted = 0').all();
   
   const insertCategory = db.prepare('INSERT INTO categories (userId, name, type) VALUES (?, ?, ?)');

@@ -350,7 +350,6 @@ export function NotificationBell() {
         )}
       </AnimatePresence>
 
-      {/* Notification Detail Modal */}
       <Modal
         open={Boolean(selectedNotification)}
         onClose={() => setSelectedNotification(null)}

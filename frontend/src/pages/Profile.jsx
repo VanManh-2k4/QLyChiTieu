@@ -82,7 +82,6 @@ export function Profile() {
       const { data } = await api.get('/auth/me');
       if (data?.user) setUser(data.user);
     } catch {
-      // Ignore silent profile sync errors
     }
   });
 
@@ -205,9 +204,7 @@ export function Profile() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Tài khoản"
         title="Hồ sơ cá nhân"
-        description="Quản lý thông tin hiển thị, ảnh đại diện và bảo mật mật khẩu."
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
             ← Quay lại
@@ -216,7 +213,6 @@ export function Profile() {
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Profile Summary Card */}
         <Card variant="glass" padding="none" className="overflow-hidden lg:col-span-1">
           <div className="ds-bg-primary-gradient p-6 text-center text-white">
             <div className="relative inline-block">
@@ -288,7 +284,6 @@ export function Profile() {
           </div>
         </Card>
 
-        {/* Edit Forms */}
         <Card variant="glass" className="lg:col-span-2">
           <div className="mb-6">
             <Tabs

@@ -23,7 +23,6 @@ export function findById(id, userId) {
     .get(id, userId);
 }
 
-/** Smallest (year, month) that has a budget row for this user — used to backfill monthly rollovers. */
 export function getEarliestBudgetPeriod(userId) {
   return getDb()
     .prepare(

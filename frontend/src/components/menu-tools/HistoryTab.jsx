@@ -27,6 +27,13 @@ import {
 } from 'recharts';
 import { formatVND } from '../../utils/format.js';
 import {
+  clampDateString,
+  clampYearMonth,
+  getCurrentYear,
+  getMaxMonthForYear,
+  getTodayDateString,
+} from '../../utils/dateLimit.js';
+import {
   Badge,
   Button,
   Card,
@@ -146,7 +153,6 @@ export function HistoryTab({
         </div>
       )}
 
-      {/* Header + Scope */}
       <div className="flex flex-col gap-3 border-b border-app-border pb-4 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-eyebrow uppercase text-app-primary">Đối soát dữ liệu</p>
@@ -162,7 +168,6 @@ export function HistoryTab({
         </Badge>
       </div>
 
-      {/* Filter Bar */}
       <Card variant="soft" padding="sm">
         <div className="mb-3 flex items-center gap-2 text-eyebrow uppercase text-app-muted">
           <Filter className="h-3.5 w-3.5" />
@@ -197,8 +202,9 @@ export function HistoryTab({
             <Input
               label="Ngày"
               type="date"
+              max={getTodayDateString()}
               value={historyDay}
-              onChange={(e) => setHistoryDay(e.target.value)}
+              onChange={(e) => setHistoryDay(clampDateString(e.target.value))}
             />
           )}
 
@@ -207,19 +213,31 @@ export function HistoryTab({
               <Select
                 label="Tháng"
                 value={historyMonth}
-                onChange={(e) => setHistoryMonth(Number(e.target.value))}
+                onChange={(e) => {
+                  const clamped = clampYearMonth(historyYear, e.target.value);
+                  setHistoryMonth(clamped.month);
+                }}
               >
-                {Array.from({ length: 12 }, (_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    Tháng {i + 1}
-                  </option>
-                ))}
+                {Array.from({ length: 12 }, (_, i) => {
+                  const m = i + 1;
+                  return (
+                    <option key={m} value={m} disabled={m > getMaxMonthForYear(historyYear)}>
+                      Tháng {m}
+                    </option>
+                  );
+                })}
               </Select>
               <Input
                 label="Năm"
                 type="number"
+                min={2000}
+                max={getCurrentYear()}
                 value={historyYear}
-                onChange={(e) => setHistoryYear(Number(e.target.value))}
+                onChange={(e) => {
+                  const clamped = clampYearMonth(e.target.value, historyMonth);
+                  setHistoryYear(clamped.year);
+                  setHistoryMonth(clamped.month);
+                }}
               />
             </>
           )}
@@ -228,8 +246,13 @@ export function HistoryTab({
             <Input
               label="Năm"
               type="number"
+              min={2000}
+              max={getCurrentYear()}
               value={historyYear}
-              onChange={(e) => setHistoryYear(Number(e.target.value))}
+              onChange={(e) => {
+                const clamped = clampYearMonth(e.target.value, 1);
+                setHistoryYear(clamped.year);
+              }}
             />
           )}
 
@@ -250,7 +273,6 @@ export function HistoryTab({
         )}
       </Card>
 
-      {/* KPI Overview */}
       {historyAnalytics && (
         <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StaggerItem>
@@ -296,7 +318,6 @@ export function HistoryTab({
         </StaggerContainer>
       )}
 
-      {/* Pie + Top Categories */}
       {historyAnalytics && (
         <Card variant="glass" padding="none" className="overflow-hidden">
           <div className="flex items-center gap-3 border-b border-app-border px-5 py-4 sm:px-6">
@@ -432,7 +453,6 @@ export function HistoryTab({
         </Card>
       )}
 
-      {/* Yearly Cashflow Chart */}
       <Card variant="glass" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -571,7 +591,6 @@ export function HistoryTab({
         </div>
       </Card>
 
-      {/* Savings Flow */}
       {historyAnalytics?.savings && (
         <Card variant="glass" padding="none" className="overflow-hidden">
           <div className="flex items-center gap-3 border-b border-app-border px-5 py-4 sm:px-6">
@@ -627,7 +646,6 @@ export function HistoryTab({
         </Card>
       )}
 
-      {/* Transactions Ledger */}
       <Card variant="glass" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -722,7 +740,6 @@ export function HistoryTab({
         </div>
       </Card>
 
-      {/* Savings Transfers Ledger */}
       <Card variant="glass" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -811,7 +828,6 @@ export function HistoryTab({
         </div>
       </Card>
 
-      {/* Activity Timeline */}
       <Card variant="glass" padding="none" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">

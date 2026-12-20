@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BarChart3, Lightbulb, TrendingUp } from 'lucide-react';
 import api from '../services/api.js';
 import { useRealtime } from '../hooks/useRealtime.jsx';
+import { clampYearMonth } from '../utils/dateLimit.js';
 import { PageHeader, Tabs } from '../components/ui/index.js';
 import { TrendsSummaryTab } from '../components/reports/TrendsSummaryTab.jsx';
 import { HabitsAnomaliesTab } from '../components/reports/HabitsAnomaliesTab.jsx';
@@ -18,8 +19,19 @@ export function Reports() {
   const [activeTab, setActiveTab] = useState('overview');
   const [trendPeriodType, setTrendPeriodType] = useState('month');
   const [trendPeriodCount, setTrendPeriodCount] = useState(6);
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYearState] = useState(new Date().getFullYear());
+  const [month, setMonthState] = useState(new Date().getMonth() + 1);
+
+  const setYear = (nextYear) => {
+    const clamped = clampYearMonth(nextYear, month);
+    setYearState(clamped.year);
+    setMonthState(clamped.month);
+  };
+
+  const setMonth = (nextMonth) => {
+    const clamped = clampYearMonth(year, nextMonth);
+    setMonthState(clamped.month);
+  };
   const [quarter] = useState(1);
 
   const [trendData, setTrendData] = useState(null);
@@ -129,7 +141,7 @@ export function Reports() {
     setAnalysisModalData(suggestion);
     setAnalysisModalOpen(true);
     setCategoryTransactions(null);
-    if (suggestion.categoryId) {
+    if ((!suggestion.relatedTransactions || suggestion.relatedTransactions.length === 0) && suggestion.categoryId) {
       await loadCategoryTransactions(suggestion.categoryId);
     }
   };
@@ -155,9 +167,7 @@ export function Reports() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Phân tích chuyên sâu"
-        title="Báo cáo & Phân tích chi tiêu"
-        description="Theo dõi xu hướng đa kỳ, thói quen chi tiêu, phát hiện bất thường và nhận gợi ý tiết kiệm."
+        title="Báo cáo & Phân tích"
       />
 
       <Tabs

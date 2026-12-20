@@ -52,8 +52,6 @@ function getOrCreateRefundCategory() {
 function processBudgetRefundForMonth(userId, year, month) {
   const db = getDb();
   const run = db.transaction(() => {
-    // Mô hình hiện đại: không hoàn tiền về ví khi monthly rollover
-    // Ngân sách chỉ là kế hoạch, không trừ tiền từ ví
     const budgets = budgetRepository.listByUserMonthYear(userId, month, year);
 
     budgets.forEach((budget) => {
@@ -71,7 +69,6 @@ function processBudgetRefundForMonth(userId, year, month) {
       const remaining = roundMoney(planned - spent);
       if (remaining <= 0) return;
 
-      // Mô hình hiện đại: không hoàn tiền, chỉ ghi log
       historyRepository.createActivity({
         userId,
         actionType: 'budget_rollover',

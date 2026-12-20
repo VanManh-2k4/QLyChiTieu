@@ -1,15 +1,4 @@
-/**
- * Excel Data Validation and Formatting Utilities
- * Handles data validation, formatting, and transformation for Excel export
- * @module services/export/excel.formatters
- */
 
-/**
- * Safe number conversion with fallback
- * @param {any} value - Value to convert
- * @param {number} fallback - Fallback value (default: 0)
- * @returns {number}
- */
 export function safeNumber(value, fallback = 0) {
   if (value === null || value === undefined || value === '') {
     return fallback;
@@ -18,12 +7,6 @@ export function safeNumber(value, fallback = 0) {
   return isNaN(num) ? fallback : num;
 }
 
-/**
- * Safe string with fallback
- * @param {any} value - Value to convert
- * @param {string} fallback - Fallback value (default: '')
- * @returns {string}
- */
 export function safeString(value, fallback = '') {
   if (value === null || value === undefined) {
     return fallback;
@@ -31,11 +14,6 @@ export function safeString(value, fallback = '') {
   return String(value).trim();
 }
 
-/**
- * Format currency as VND
- * @param {number} amount - Amount to format
- * @returns {string}
- */
 export function formatCurrencyVND(amount) {
   const num = safeNumber(amount);
   return new Intl.NumberFormat('vi-VN', {
@@ -46,12 +24,6 @@ export function formatCurrencyVND(amount) {
   }).format(num);
 }
 
-/**
- * Format date to Vietnamese format
- * @param {string|Date} date - Date to format
- * @param {string} format - Format type: 'date' | 'datetime' | 'time'
- * @returns {string}
- */
 export function formatDateVN(date, format = 'date') {
   if (!date) return '';
   
@@ -75,11 +47,6 @@ export function formatDateVN(date, format = 'date') {
   }
 }
 
-/**
- * Format transaction type
- * @param {string} type - Transaction type
- * @returns {string}
- */
 export function formatTransactionType(type) {
   const typeMap = {
     'income': 'Thu nhập',
@@ -89,12 +56,6 @@ export function formatTransactionType(type) {
   return typeMap[type] || safeString(type);
 }
 
-/**
- * Calculate savings rate
- * @param {number} income - Total income
- * @param {number} expense - Total expense
- * @returns {number} - Savings rate as percentage (0-100)
- */
 export function calculateSavingsRate(income, expense) {
   const inc = safeNumber(income);
   const exp = safeNumber(expense);
@@ -105,11 +66,6 @@ export function calculateSavingsRate(income, expense) {
   return Math.max(0, Math.min(100, rate));
 }
 
-/**
- * Find top expense category
- * @param {Array} transactions - Transaction array
- * @returns {Object} - { categoryName, amount, percentage }
- */
 export function findTopExpenseCategory(transactions) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return { categoryName: 'N/A', amount: 0, percentage: 0 };
@@ -140,11 +96,6 @@ export function findTopExpenseCategory(transactions) {
   return { categoryName, amount, percentage };
 }
 
-/**
- * Group transactions by month
- * @param {Array} transactions - Transaction array
- * @returns {Array} - Array of { month, year, income, expense, net }
- */
 export function groupByMonth(transactions) {
   if (!Array.isArray(transactions)) return [];
   
@@ -170,7 +121,6 @@ export function groupByMonth(transactions) {
     }
   });
   
-  // Calculate net and sort by date
   return Object.values(monthlyData)
     .map(m => ({
       ...m,
@@ -183,12 +133,6 @@ export function groupByMonth(transactions) {
     });
 }
 
-/**
- * Group transactions by category
- * @param {Array} transactions - Transaction array
- * @param {string} type - Filter by type: 'income' | 'expense' | 'all'
- * @returns {Array} - Array of { categoryName, amount, percentage, transactionCount }
- */
 export function groupByCategory(transactions, type = 'all') {
   if (!Array.isArray(transactions)) return [];
   
@@ -220,11 +164,6 @@ export function groupByCategory(transactions, type = 'all') {
     .sort((a, b) => b.amount - a.amount);
 }
 
-/**
- * Validate transaction data
- * @param {Object} transaction - Transaction object
- * @returns {Object} - Validated transaction with fallback values
- */
 export function validateTransaction(transaction) {
   if (!transaction || typeof transaction !== 'object') {
     return {
@@ -249,11 +188,6 @@ export function validateTransaction(transaction) {
   };
 }
 
-/**
- * Validate analytics data
- * @param {Object} analytics - Analytics object
- * @returns {Object} - Validated analytics with fallback values
- */
 export function validateAnalytics(analytics) {
   if (!analytics || typeof analytics !== 'object') {
     return {
@@ -274,11 +208,6 @@ export function validateAnalytics(analytics) {
   };
 }
 
-/**
- * Validate date range
- * @param {Object} range - Range object
- * @returns {Object} - Validated range with fallback values
- */
 export function validateRange(range) {
   if (!range || typeof range !== 'object') {
     return {
@@ -311,11 +240,6 @@ export function validateRange(range) {
   };
 }
 
-/**
- * Generate professional filename
- * @param {Object} range - Date range object
- * @returns {string} - Professional filename
- */
 export function generateProfessionalFilename(range) {
   const date = new Date();
   const year = date.getFullYear();
@@ -334,11 +258,6 @@ export function generateProfessionalFilename(range) {
   return `Spendify_Report_${year}-${month}${safeScope !== 'all' ? `_${safeScope}` : ''}.xlsx`;
 }
 
-/**
- * Format large number with suffix (K, M, B)
- * @param {number} num - Number to format
- * @returns {string}
- */
 export function formatLargeNumber(num) {
   const n = safeNumber(num);
   if (n >= 1000000000) {
@@ -353,12 +272,6 @@ export function formatLargeNumber(num) {
   return n.toString();
 }
 
-/**
- * Calculate average transaction amount
- * @param {Array} transactions - Transaction array
- * @param {string} type - Filter by type: 'income' | 'expense' | 'all'
- * @returns {number}
- */
 export function calculateAverageTransaction(transactions, type = 'all') {
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return 0;
@@ -374,11 +287,6 @@ export function calculateAverageTransaction(transactions, type = 'all') {
   return total / filtered.length;
 }
 
-/**
- * Get transaction status label
- * @param {string} status - Status value
- * @returns {string}
- */
 export function getStatusLabel(status) {
   const statusMap = {
     'completed': 'Hoàn thành',

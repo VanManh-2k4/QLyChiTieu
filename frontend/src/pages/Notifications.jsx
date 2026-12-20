@@ -142,12 +142,11 @@ export function Notifications() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
-        eyebrow="Trung tâm thông báo"
         title="Thông báo"
         description={
           unreadCount > 0
-            ? `Bạn có ${unreadCount} thông báo chưa đọc.`
-            : 'Tất cả thông báo đã được cập nhật.'
+            ? `${unreadCount} thông báo chưa đọc`
+            : 'Không có thông báo chưa đọc'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -288,7 +287,6 @@ export function Notifications() {
         </div>
       )}
 
-      {/* Detail Modal */}
       <Modal
         open={Boolean(selectedNotification)}
         onClose={() => setSelectedNotification(null)}
