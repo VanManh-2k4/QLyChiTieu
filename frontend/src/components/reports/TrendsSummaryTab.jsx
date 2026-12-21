@@ -1,8 +1,11 @@
-import { Lightbulb, PiggyBank, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lightbulb, PiggyBank, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
@@ -29,6 +32,134 @@ import {
   StaggerItem,
 } from '../ui/index.js';
 import { formatAxisCompact } from './reportHelpers.js';
+
+function BudgetCategoryTooltip({ active, payload }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
+
+  const pct = Number(item.percentUsed ?? 0);
+  const isExceeded = Boolean(item.exceeded) || Number(item.amount) > Number(item.budget);
+  const isWarning = !isExceeded && pct >= 80;
+  const diff = Number(item.budget || 0) - Number(item.amount || 0);
+
+  return (
+    <div className="min-w-[240px] rounded-xl border border-app-border bg-app-surface/95 p-3.5 text-xs shadow-lg backdrop-blur-md">
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-app-border pb-2">
+        <span className="font-bold text-sm text-app-text">{item.categoryName}</span>
+        <span
+          className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+          style={
+            isExceeded
+              ? { backgroundColor: 'var(--app-danger-soft)', color: 'var(--app-danger-text)' }
+              : isWarning
+                ? { backgroundColor: 'var(--app-warning-soft)', color: 'var(--app-warning-text)' }
+                : { backgroundColor: 'var(--app-success-soft)', color: 'var(--app-success-text)' }
+          }
+        >
+          {isExceeded ? 'Vượt ngân sách' : isWarning ? 'Sắp chạm ngưỡng' : 'Tuân thủ'}
+        </span>
+      </div>
+      <div className="space-y-1.5 ds-tabular">
+        <div className="flex justify-between gap-4">
+          <span className="text-app-muted">Ngân sách được cấp:</span>
+          <span className="font-semibold text-app-text">{formatVND(item.budget)}</span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="text-app-muted">Thực chi ({item.count || 0} giao dịch):</span>
+          <span
+            className="font-bold"
+            style={{ color: isExceeded ? 'var(--app-danger-text)' : 'var(--app-text)' }}
+          >
+            {formatVND(item.amount)}
+          </span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="text-app-muted">Tỷ lệ sử dụng:</span>
+          <span
+            className="font-semibold"
+            style={{
+              color: isExceeded
+                ? 'var(--app-danger-text)'
+                : isWarning
+                  ? 'var(--app-warning-text)'
+                  : 'var(--app-success-text)',
+            }}
+          >
+            {pct.toFixed(1)}%
+          </span>
+        </div>
+        <div className="mt-1.5 flex justify-between gap-4 border-t border-app-border pt-1.5">
+          <span className="text-app-muted">{diff >= 0 ? 'Còn lại:' : 'Vượt mức:'}</span>
+          <span
+            className="font-bold"
+            style={{ color: diff >= 0 ? 'var(--app-success-text)' : 'var(--app-danger-text)' }}
+          >
+            {diff >= 0 ? formatVND(diff) : `+${formatVND(Math.abs(diff))}`}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BudgetHistoryTooltip({ active, payload }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
+
+  const budget = Number(item.totalBudget || 0);
+  const spent = Number(item.budgetedExpense ?? item.expense ?? 0);
+  const pct = Number(item.budgetUsed ?? (budget > 0 ? (spent / budget) * 100 : 0));
+  const isExceeded = spent > budget && budget > 0;
+  const diff = budget - spent;
+
+  return (
+    <div className="min-w-[230px] rounded-xl border border-app-border bg-app-surface/95 p-3.5 text-xs shadow-lg backdrop-blur-md">
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-app-border pb-2">
+        <span className="font-bold text-sm text-app-text">Kỳ {item.periodLabel}</span>
+        <span
+          className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+          style={
+            isExceeded
+              ? { backgroundColor: 'var(--app-danger-soft)', color: 'var(--app-danger-text)' }
+              : { backgroundColor: 'var(--app-success-soft)', color: 'var(--app-success-text)' }
+          }
+        >
+          {isExceeded ? 'Vượt ngân sách' : 'Tuân thủ'}
+        </span>
+      </div>
+      <div className="space-y-1.5 ds-tabular">
+        <div className="flex justify-between gap-4">
+          <span className="text-app-muted">Tổng ngân sách:</span>
+          <span className="font-semibold text-app-text">{formatVND(budget)}</span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="text-app-muted">Tổng thực chi:</span>
+          <span
+            className="font-bold"
+            style={{ color: isExceeded ? 'var(--app-danger-text)' : 'var(--app-text)' }}
+          >
+            {formatVND(spent)}
+          </span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="text-app-muted">Mức sử dụng:</span>
+          <span className="font-semibold text-app-text">{pct.toFixed(1)}%</span>
+        </div>
+        <div className="mt-1.5 flex justify-between gap-4 border-t border-app-border pt-1.5">
+          <span className="text-app-muted">{diff >= 0 ? 'Tiết kiệm được:' : 'Vượt tổng mức:'}</span>
+          <span
+            className="font-bold"
+            style={{ color: diff >= 0 ? 'var(--app-success-text)' : 'var(--app-danger-text)' }}
+          >
+            {diff >= 0 ? formatVND(diff) : `+${formatVND(Math.abs(diff))}`}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function TrendsSummaryTab({
   trendPeriodType,
@@ -544,6 +675,134 @@ export function TrendsSummaryTab({
                 </div>
               </Card>
             </div>
+          )}
+
+          {trendData?.budgetSummary && (
+            <Card variant="glass" className="space-y-5">
+              <CardHeader bordered>
+                <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <ShieldCheck className="h-5 w-5 text-app-primary" />
+                      Phân tích tuân thủ & vượt ngân sách ({trendPeriodCount}{' '}
+                      {trendPeriodType === 'month' ? 'tháng' : trendPeriodType === 'quarter' ? 'quý' : 'năm'} đến T
+                      {month}/{year})
+                    </CardTitle>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="success" size="sm" className="ds-tabular">
+                      <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                      Tuân thủ: {trendData.budgetSummary.compliantCount}
+                    </Badge>
+                    <Badge variant="danger" size="sm" className="ds-tabular">
+                      <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+                      Vượt mức: {trendData.budgetSummary.exceededCount}
+                    </Badge>
+                    <Badge variant="primary" size="sm" className="ds-tabular">
+                      Sử dụng: {Number(trendData.budgetSummary.overallPercentUsed ?? 0).toFixed(1)}%
+                    </Badge>
+                  </div>
+                </div>
+              </CardHeader>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div>
+                  <h4 className="mb-3 text-sm font-semibold text-app-text">
+                    Ngân sách vs Thực chi theo danh mục
+                  </h4>
+                  {(trendData.budgetSummary.categoryBreakdown || []).length > 0 ? (
+                    <div className="h-80">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={trendData.budgetSummary.categoryBreakdown}
+                          margin={{ top: 8, right: 12, left: 0, bottom: 24 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--app-border)" vertical={false} />
+                          <XAxis
+                            dataKey="categoryName"
+                            tick={{ fontSize: 11, fill: 'var(--app-text-muted)' }}
+                            tickLine={false}
+                            axisLine={{ stroke: 'var(--app-border)' }}
+                            interval={0}
+                            angle={-20}
+                            textAnchor="end"
+                            height={55}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 11, fill: 'var(--app-text-muted)' }}
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={formatAxisCompact}
+                          />
+                          <Tooltip content={<BudgetCategoryTooltip />} cursor={{ fill: 'var(--app-soft)', opacity: 0.45 }} />
+                          <Legend />
+                          <Bar dataKey="budget" name="Ngân sách" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                          <Bar dataKey="amount" name="Thực chi" radius={[6, 6, 0, 0]}>
+                            {trendData.budgetSummary.categoryBreakdown.map((entry, idx) => {
+                              const color = entry.exceeded
+                                ? '#f43f5e'
+                                : Number(entry.percentUsed) >= 80
+                                  ? '#f59e0b'
+                                  : '#10b981';
+                              return <Cell key={`cell-cat-${idx}`} fill={color} />;
+                            })}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <p className="py-12 text-center text-sm text-app-muted">
+                      Chưa có dữ liệu ngân sách trong khoảng thời gian đã chọn.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <h4 className="mb-3 text-sm font-semibold text-app-text">
+                    Tuân thủ ngân sách theo kỳ ({trendPeriodCount} kỳ)
+                  </h4>
+                  {chartData.length > 0 ? (
+                    <div className="h-80">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={chartData}
+                          margin={{ top: 8, right: 12, left: 0, bottom: 24 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--app-border)" vertical={false} />
+                          <XAxis
+                            dataKey="periodLabel"
+                            tick={{ fontSize: 11, fill: 'var(--app-text-muted)' }}
+                            tickLine={false}
+                            axisLine={{ stroke: 'var(--app-border)' }}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 11, fill: 'var(--app-text-muted)' }}
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={formatAxisCompact}
+                          />
+                          <Tooltip content={<BudgetHistoryTooltip />} cursor={{ fill: 'var(--app-soft)', opacity: 0.45 }} />
+                          <Legend />
+                          <Bar dataKey="totalBudget" name="Tổng ngân sách" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                          <Bar dataKey="budgetedExpense" name="Tổng thực chi" radius={[6, 6, 0, 0]}>
+                            {chartData.map((entry, idx) => {
+                              const budget = Number(entry.totalBudget || 0);
+                              const spent = Number(entry.budgetedExpense ?? entry.expense ?? 0);
+                              const exceeded = spent > budget && budget > 0;
+                              return <Cell key={`cell-hist-${idx}`} fill={exceeded ? '#f43f5e' : '#10b981'} />;
+                            })}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <p className="py-12 text-center text-sm text-app-muted">
+                      Chưa có dữ liệu ngân sách theo kỳ.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Card>
           )}
         </div>
       )}

@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import api from '../services/api.js';
+import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
 import {
   formatNumberInput,
@@ -106,6 +107,7 @@ const initialTransactionForm = {
 };
 
 export function Transactions() {
+  const { confirm, confirmModal } = useConfirm();
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -293,6 +295,26 @@ export function Transactions() {
       if (!walletIdToUse) {
         setErr('Vui lòng chọn ví cho giao dịch này.');
         return;
+      }
+
+      const isBudgetAlreadyExceeded =
+        !editingTx &&
+        form.type === 'expense' &&
+        selectedBudget &&
+        (Boolean(selectedBudget.exceeded) ||
+          Number(selectedBudget.spent || 0) > Number(selectedBudget.amount || 0));
+
+      if (isBudgetAlreadyExceeded) {
+        const ok = await confirm({
+          title: 'Cảnh báo vượt ngân sách',
+          message: `Ngân sách "${selectedBudget.categoryName}" tháng ${selectedBudget.month}/${selectedBudget.year} đã vượt hạn mức (${formatVND(selectedBudget.spent)} / ${formatVND(selectedBudget.amount)}). Bạn có muốn tiếp tục thực hiện giao dịch ${formatVND(amount)} này không?`,
+          confirmText: 'Có, tiếp tục',
+          cancelText: 'Không, quay lại',
+          variant: 'danger',
+        });
+        if (!ok) {
+          return;
+        }
       }
 
       setSubmitting(true);
@@ -525,13 +547,45 @@ export function Transactions() {
                 <CardDescription>Bấm vào một ngày để xem chi tiết giao dịch</CardDescription>
               </div>
             </div>
-            <div className="w-44">
-              <Input
-                type="month"
+            <div className="flex items-center gap-2">
+              <Select
                 aria-label="Chọn tháng"
-                max={getCurrentMonthString()}
-                value={calendarMonth}
-                onChange={(e) => setCalendarMonth(clampMonthString(e.target.value))}
+                wrapperClassName="w-40 shrink-0"
+                value={calendarMonth.split('-')[1]}
+                onChange={(e) => {
+                  const y = calendarMonth.split('-')[0];
+                  setCalendarMonth(clampMonthString(`${y}-${e.target.value}`));
+                }}
+              >
+                {Array.from({ length: 12 }, (_, idx) => {
+                  const mNum = idx + 1;
+                  const mm = String(mNum).padStart(2, '0');
+                  const [curY, curM] = getCurrentMonthString().split('-').map(Number);
+                  const selectedY = Number(calendarMonth.split('-')[0]);
+                  const disabled = selectedY > curY || (selectedY === curY && mNum > curM);
+                  return (
+                    <option key={mm} value={mm} disabled={disabled}>
+                      Tháng {mm}
+                    </option>
+                  );
+                })}
+              </Select>
+              <Input
+                type="number"
+                aria-label="Chọn năm"
+                wrapperClassName="w-28 shrink-0"
+                min={2000}
+                max={Number(getCurrentMonthString().split('-')[0])}
+                step={1}
+                value={calendarMonth.split('-')[0]}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (!/^\d{4}$/.test(raw)) return;
+                  const curY = Number(getCurrentMonthString().split('-')[0]);
+                  const nextY = Math.min(Math.max(Number(raw), 2000), curY);
+                  const m = calendarMonth.split('-')[1];
+                  setCalendarMonth(clampMonthString(`${nextY}-${m}`));
+                }}
               />
             </div>
           </CardHeader>
@@ -1119,6 +1173,7 @@ export function Transactions() {
           </div>
         )}
       </Modal>
+      {confirmModal}
     </div>
   );
 }

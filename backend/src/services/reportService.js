@@ -332,14 +332,21 @@ export function analyzeTrends(userId, periodType, periods) {
 
     let totalBudget = 0;
     let budgetByCategory = {};
-    
-    if (periodType === 'month') {
-      const budgets = budgetRepository.listByUserMonthYear(userId, p.month, p.year);
+
+    const monthsToSum =
+      periodType === 'month'
+        ? [p.month]
+        : periodType === 'quarter'
+          ? [(p.quarter - 1) * 3 + 1, (p.quarter - 1) * 3 + 2, (p.quarter - 1) * 3 + 3]
+          : Array.from({ length: 12 }, (_, idx) => idx + 1);
+
+    monthsToSum.forEach((mNum) => {
+      const budgets = budgetRepository.listByUserMonthYear(userId, mNum, p.year);
       budgets.forEach((b) => {
         totalBudget += Number(b.amount);
-        budgetByCategory[b.categoryId] = Number(b.amount);
+        budgetByCategory[b.categoryId] = (budgetByCategory[b.categoryId] || 0) + Number(b.amount);
       });
-    }
+    });
 
     const byCategory = {};
     filtered.filter((t) => t.type === 'expense').forEach((t) => {
@@ -392,6 +399,7 @@ export function analyzeTrends(userId, periodType, periods) {
       period: p,
       income,
       expense,
+      budgetedExpense,
       savings,
       savingsRate,
       transactionCount: filtered.length,
@@ -405,6 +413,7 @@ export function analyzeTrends(userId, periodType, periods) {
     period: r.period,
     income: r.income,
     expense: r.expense,
+    budgetedExpense: r.budgetedExpense,
     savings: r.savings,
     savingsRate: r.savingsRate,
     transactionCount: r.transactionCount,
@@ -606,6 +615,48 @@ export function analyzeTrends(userId, periodType, periods) {
     insights.push(`Danh mục tăng mạnh: ${increasingCategories.map((c) => c.categoryName).join(', ')}`);
   }
 
+  const aggBudgetMap = new Map();
+  reports.forEach((r) => {
+    (r.categoryBreakdown || []).forEach((c) => {
+      if (!c.hasBudget) return;
+      const existing = aggBudgetMap.get(c.categoryId) || {
+        categoryId: c.categoryId,
+        categoryName: c.categoryName,
+        budget: 0,
+        amount: 0,
+        count: 0,
+        hasBudget: true,
+      };
+      existing.budget += Number(c.budget || 0);
+      existing.amount += Number(c.amount || 0);
+      existing.count += Number(c.count || 0);
+      aggBudgetMap.set(c.categoryId, existing);
+    });
+  });
+
+  const budgetCategoryBreakdown = Array.from(aggBudgetMap.values())
+    .map((c) => {
+      const percentUsed = c.budget > 0 ? (c.amount / c.budget) * 100 : 0;
+      return {
+        ...c,
+        remaining: c.budget - c.amount,
+        percentUsed,
+        exceeded: c.amount > c.budget,
+      };
+    })
+    .sort((a, b) => b.percentUsed - a.percentUsed);
+
+  const aggTotalBudget = budgetCategoryBreakdown.reduce((s, c) => s + c.budget, 0);
+  const aggTotalSpent = budgetCategoryBreakdown.reduce((s, c) => s + c.amount, 0);
+  const budgetSummary = {
+    categoryBreakdown: budgetCategoryBreakdown,
+    compliantCount: budgetCategoryBreakdown.filter((c) => !c.exceeded).length,
+    exceededCount: budgetCategoryBreakdown.filter((c) => c.exceeded).length,
+    totalBudget: aggTotalBudget,
+    totalSpent: aggTotalSpent,
+    overallPercentUsed: aggTotalBudget > 0 ? (aggTotalSpent / aggTotalBudget) * 100 : 0,
+  };
+
   return {
     periodType,
     trendData,
@@ -620,6 +671,7 @@ export function analyzeTrends(userId, periodType, periods) {
     yoyComparison,
     healthScore,
     scoreFactors,
+    budgetSummary,
   };
 }
 
