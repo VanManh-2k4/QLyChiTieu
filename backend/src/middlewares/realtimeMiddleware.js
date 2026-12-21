@@ -17,7 +17,7 @@ const DOMAIN_MAP = [
   },
   {
     prefix: '/api/wallets',
-    domains: ['wallets', 'dashboard', 'budgets', 'savings', 'goals', 'history', 'transactions'],
+    domains: ['wallets', 'dashboard', 'budgets', 'savings', 'goals', 'history', 'transactions', 'reports'],
   },
   {
     prefix: '/api/budgets',

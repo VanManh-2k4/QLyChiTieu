@@ -20,22 +20,11 @@ function assertNotFutureDate(txDate) {
   }
 }
 
-export function createTransaction(userId, body) {
-  const { walletId, categoryId, type, amount, note, date } = body;
-  const wallet = walletRepository.findByIdForUser(walletId, userId);
-  if (!wallet) {
-    const err = new Error('Wallet not found');
-    err.status = 404;
-    throw err;
-  }
-  const category = categoryRepository.findById(categoryId, userId);
-  if (!category) {
-    const err = new Error('Category not found');
-    err.status = 404;
-    throw err;
-  }
-  if (category.type !== type) {
-    const err = new Error('Category type does not match transaction type');
+export function createTransaction(userId, body, headerIdempotencyKey = null) {
+  const { walletId, categoryId, type, note, date } = body;
+  const amount = Math.round(Number(body.amount));
+  if (!Number.isInteger(amount) || amount <= 0) {
+    const err = new Error('Số tiền phải là số nguyên lớn hơn 0 (VNĐ)');
     err.status = 400;
     throw err;
   }
@@ -45,8 +34,34 @@ export function createTransaction(userId, body) {
   const txMonth = txDate.getMonth() + 1;
   const txYear = txDate.getFullYear();
 
+  const idempotencyKey =
+    (body.idempotencyKey && String(body.idempotencyKey).trim()) ||
+    (headerIdempotencyKey && String(headerIdempotencyKey).trim()) ||
+    null;
+
   const db = getDb();
   const run = db.transaction(() => {
+    if (idempotencyKey) {
+      const dup = transactionRepository.findByIdempotencyKey(userId, idempotencyKey);
+      if (dup) {
+        return { created: dup, duplicated: true, wallet: null, category: null };
+      }
+    }
+
+    const wallet = walletRepository.findByIdForUser(walletId, userId);
+    walletRepository.assertWalletActive(wallet, 'phát sinh giao dịch');
+    const category = categoryRepository.findById(categoryId, userId);
+    if (!category) {
+      const err = new Error('Không tìm thấy danh mục');
+      err.status = 404;
+      throw err;
+    }
+    if (category.type !== type) {
+      const err = new Error('Loại danh mục không khớp với loại giao dịch');
+      err.status = 400;
+      throw err;
+    }
+
     if (type === 'expense') {
       const budget = budgetRepository.findByUserCategoryMonthYear(
         userId,
@@ -59,47 +74,40 @@ export function createTransaction(userId, body) {
         err.status = 400;
         throw err;
       }
-      const walletBalance = Number(wallet.balance);
-      const expenseAmount = Number(amount);
-      if (walletBalance <= 0) {
-        const err = new Error(`Ví "${wallet.name}" không có tiền. Không thể thực hiện giao dịch chi tiêu.`);
-        err.status = 400;
-        throw err;
-      }
-      if (walletBalance < expenseAmount) {
-        const err = new Error(`Ví "${wallet.name}" chỉ có ${walletBalance.toLocaleString('vi-VN')}đ, không đủ để chi ${expenseAmount.toLocaleString('vi-VN')}đ.`);
-        err.status = 400;
-        throw err;
-      }
-      walletRepository.adjustBalance(walletId, -amount);
+      // Atomic conditional debit prevents negative balance & race conditions
+      walletRepository.adjustBalance(walletId, -amount, userId);
     } else {
-      walletRepository.adjustBalance(walletId, amount);
+      walletRepository.adjustBalance(walletId, amount, userId);
     }
-    return transactionRepository.insert({
+    const created = transactionRepository.insert({
       userId,
       walletId,
       categoryId,
       type,
       amount,
       note,
-      date,
+      date: txDate.toISOString(),
+      idempotencyKey,
     });
+    return { created, duplicated: false, wallet, category };
   });
 
-  const created = run();
-  logActivity({
-    userId,
-    actionType: 'create',
-    entityType: 'transaction',
-    entityId: created.id,
-    title: type === 'income' ? 'Ghi nhận thu nhập' : 'Ghi nhận chi tiêu',
-    details: `Danh mục: ${category.name} | Ví: ${wallet.name}`,
-    amount,
-    occurredAt: created.date,
-  });
+  const { created, duplicated, wallet, category } = run();
+  if (!duplicated) {
+    logActivity({
+      userId,
+      actionType: 'create',
+      entityType: 'transaction',
+      entityId: created.id,
+      title: type === 'income' ? 'Ghi nhận thu nhập' : 'Ghi nhận chi tiêu',
+      details: `Danh mục: ${category.name} | Ví: ${wallet.name}`,
+      amount,
+      occurredAt: created.date,
+    });
 
-  if (type === 'expense') {
-    checkBudgetNotifications(userId, categoryId, txMonth, txYear, category.name);
+    if (type === 'expense') {
+      checkBudgetNotifications(userId, categoryId, txMonth, txYear, category.name);
+    }
   }
 
   return created;
@@ -127,29 +135,10 @@ export function listTransactions(userId, query) {
 }
 
 export function updateTransaction(userId, transactionId, body) {
-  const { walletId, categoryId, type, amount, note, date } = body;
-  
-  const existing = transactionRepository.findById(transactionId, userId);
-  if (!existing) {
-    const err = new Error('Transaction not found');
-    err.status = 404;
-    throw err;
-  }
-  
-  const wallet = walletRepository.findByIdForUser(walletId, userId);
-  if (!wallet) {
-    const err = new Error('Wallet not found');
-    err.status = 404;
-    throw err;
-  }
-  const category = categoryRepository.findById(categoryId, userId);
-  if (!category) {
-    const err = new Error('Category not found');
-    err.status = 404;
-    throw err;
-  }
-  if (category.type !== type) {
-    const err = new Error('Category type does not match transaction type');
+  const { walletId, categoryId, type, note, date } = body;
+  const amount = Math.round(Number(body.amount));
+  if (!Number.isInteger(amount) || amount <= 0) {
+    const err = new Error('Số tiền phải là số nguyên lớn hơn 0 (VNĐ)');
     err.status = 400;
     throw err;
   }
@@ -161,6 +150,27 @@ export function updateTransaction(userId, transactionId, body) {
 
   const db = getDb();
   const run = db.transaction(() => {
+    const existing = transactionRepository.findById(transactionId, userId);
+    if (!existing) {
+      const err = new Error('Không tìm thấy giao dịch');
+      err.status = 404;
+      throw err;
+    }
+
+    const wallet = walletRepository.findByIdForUser(walletId, userId);
+    walletRepository.assertWalletActive(wallet, 'phát sinh giao dịch');
+    const category = categoryRepository.findById(categoryId, userId);
+    if (!category) {
+      const err = new Error('Không tìm thấy danh mục');
+      err.status = 404;
+      throw err;
+    }
+    if (category.type !== type) {
+      const err = new Error('Loại danh mục không khớp với loại giao dịch');
+      err.status = 400;
+      throw err;
+    }
+
     if (type === 'expense') {
       const budget = budgetRepository.findByUserCategoryMonthYear(
         userId,
@@ -175,29 +185,41 @@ export function updateTransaction(userId, transactionId, body) {
       }
     }
 
+    // 1. Revert old transaction effect atomically (prevents negative balance on income revert)
+    const oldAmount = Math.round(Number(existing.amount));
     if (existing.type === 'expense') {
-      walletRepository.adjustBalance(existing.walletId, Number(existing.amount));
+      walletRepository.adjustBalance(existing.walletId, oldAmount, userId);
     } else {
-      walletRepository.adjustBalance(existing.walletId, -Number(existing.amount));
+      try {
+        walletRepository.adjustBalance(existing.walletId, -oldAmount, userId);
+      } catch (e) {
+        const err = new Error(
+          `Không thể sửa giao dịch thu cũ vì ví "${existing.walletName}" không đủ số dư để hoàn nguyên (${oldAmount.toLocaleString('vi-VN')}đ).`
+        );
+        err.status = 400;
+        throw err;
+      }
     }
 
+    // 2. Apply new transaction effect atomically
     if (type === 'expense') {
-      walletRepository.adjustBalance(walletId, -amount);
+      walletRepository.adjustBalance(walletId, -amount, userId);
     } else {
-      walletRepository.adjustBalance(walletId, amount);
+      walletRepository.adjustBalance(walletId, amount, userId);
     }
 
-    return transactionRepository.update(transactionId, {
+    const updated = transactionRepository.update(transactionId, {
       walletId,
       categoryId,
       type,
       amount,
       note,
-      date,
+      date: txDate.toISOString(),
     });
+    return { existing, updated, wallet, category };
   });
 
-  const updated = run();
+  const { updated, wallet, category } = run();
   logActivity({
     userId,
     actionType: 'update',
@@ -217,32 +239,43 @@ export function updateTransaction(userId, transactionId, body) {
 }
 
 export function deleteTransaction(userId, transactionId) {
-  const existing = transactionRepository.findById(transactionId, userId);
-  if (!existing) {
-    const err = new Error('Transaction not found');
-    err.status = 404;
-    throw err;
-  }
-
   const db = getDb();
   const run = db.transaction(() => {
+    const existing = transactionRepository.findById(transactionId, userId);
+    if (!existing) {
+      const err = new Error('Không tìm thấy giao dịch');
+      err.status = 404;
+      throw err;
+    }
+
+    const existingAmount = Math.round(Number(existing.amount));
     if (existing.type === 'expense') {
-      walletRepository.adjustBalance(existing.walletId, Number(existing.amount));
+      // Deleting expense refunds money back to wallet
+      walletRepository.adjustBalance(existing.walletId, existingAmount, userId);
     } else {
-      walletRepository.adjustBalance(existing.walletId, -Number(existing.amount));
+      // Deleting income must check that wallet won't go negative
+      try {
+        walletRepository.adjustBalance(existing.walletId, -existingAmount, userId);
+      } catch (e) {
+        const err = new Error(
+          `Không thể xóa giao dịch thu này vì ví "${existing.walletName}" không đủ số dư để hoàn tác (${existingAmount.toLocaleString('vi-VN')}đ).`
+        );
+        err.status = 400;
+        throw err;
+      }
     }
 
     const deleted = transactionRepository.deleteTransaction(transactionId, userId);
     if (!deleted) {
-      const err = new Error('Failed to delete transaction');
+      const err = new Error('Không thể xóa giao dịch');
       err.status = 500;
       throw err;
     }
 
-    return deleted;
+    return existing;
   });
 
-  run();
+  const existing = run();
 
   logActivity({
     userId,

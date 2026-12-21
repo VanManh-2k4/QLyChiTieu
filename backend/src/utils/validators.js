@@ -53,29 +53,93 @@ export const profileUpdateSchema = Joi.object({
   avatar: Joi.string().allow('', null).max(10000000).optional(),
 }).min(1);
 
+export const WALLET_TYPES = ['cash', 'bank', 'ewallet', 'savings', 'investment', 'other'];
+export const WALLET_COLORS = ['indigo', 'emerald', 'sky', 'rose', 'amber', 'violet', 'slate'];
+export const WALLET_ICONS = ['wallet', 'banknote', 'landmark', 'smartphone', 'piggy-bank', 'trending-up', 'credit-card'];
+
 export const walletCreateSchema = Joi.object({
-  name: Joi.string().min(1).max(100).required(),
+  name: Joi.string().trim().min(1).max(100).required(),
+  type: Joi.string().valid(...WALLET_TYPES).default('cash'),
+  initialBalance: Joi.number().integer().min(0).default(0),
+  description: Joi.string().trim().allow('', null).max(500).default(''),
+  color: Joi.string().valid(...WALLET_COLORS).default('indigo'),
+  icon: Joi.string().valid(...WALLET_ICONS).default('wallet'),
 });
 
 export const walletUpdateSchema = Joi.object({
-  name: Joi.string().min(1).max(100),
+  name: Joi.string().trim().min(1).max(100),
+  type: Joi.string().valid(...WALLET_TYPES),
+  initialBalance: Joi.any().forbidden().messages({
+    'any.unknown': 'Không được phép chỉnh sửa số dư ban đầu của ví sau khi đã tạo',
+  }),
+  description: Joi.string().trim().allow('', null).max(500),
+  color: Joi.string().valid(...WALLET_COLORS),
+  icon: Joi.string().valid(...WALLET_ICONS),
 }).min(1);
 
+export const walletTransferCreateSchema = Joi.object({
+  fromWalletId: Joi.number().integer().positive().required(),
+  toWalletId: Joi.number().integer().positive().required(),
+  amount: Joi.number().integer().positive().required(),
+  note: Joi.string().trim().allow('', null).max(500),
+  date: Joi.date().iso(),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
+}).custom((value, helpers) => {
+  if (Number(value.fromWalletId) === Number(value.toWalletId)) {
+    return helpers.message('Ví nguồn và ví đích không được trùng nhau');
+  }
+  return value;
+});
+
+export const walletTransferUpdateSchema = Joi.object({
+  fromWalletId: Joi.number().integer().positive().required(),
+  toWalletId: Joi.number().integer().positive().required(),
+  amount: Joi.number().integer().positive().required(),
+  note: Joi.string().trim().allow('', null).max(500),
+  date: Joi.date().iso(),
+}).custom((value, helpers) => {
+  if (Number(value.fromWalletId) === Number(value.toWalletId)) {
+    return helpers.message('Ví nguồn và ví đích không được trùng nhau');
+  }
+  return value;
+});
+
+export const walletTransferQuerySchema = Joi.object({
+  walletId: Joi.alternatives().try(
+    Joi.number().integer().positive(),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ),
+  dateFrom: Joi.string().isoDate(),
+  dateTo: Joi.string().isoDate(),
+  includeReverted: Joi.alternatives().try(
+    Joi.boolean(),
+    Joi.string().valid('true', 'false', '1', '0').custom((v) => v === 'true' || v === '1')
+  ).default(true),
+  page: Joi.alternatives().try(
+    Joi.number().integer().min(1),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ).default(1),
+  limit: Joi.alternatives().try(
+    Joi.number().integer().min(1).max(100),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ).default(20),
+});
+
 export const savingsAccountCreateSchema = Joi.object({
-  name: Joi.string().min(1).max(100).required(),
-  balance: Joi.number().min(0).default(0),
+  name: Joi.string().trim().min(1).max(100).required(),
+  balance: Joi.number().integer().min(0).default(0),
 });
 
 export const savingsAccountUpdateSchema = Joi.object({
-  name: Joi.string().min(1).max(100),
-  balance: Joi.number().min(0),
+  name: Joi.string().trim().min(1).max(100),
+  balance: Joi.number().integer().min(0),
 }).min(1);
 
 export const savingsTransferSchema = Joi.object({
   walletId: Joi.number().integer().positive().required(),
   savingsId: Joi.number().integer().positive().required(),
   direction: Joi.string().valid('deposit', 'withdraw').required(),
-  amount: Joi.number().positive().required(),
+  amount: Joi.number().integer().positive().required(),
   note: Joi.string().allow('', null).max(500),
   date: Joi.date().iso(),
 });
@@ -84,7 +148,17 @@ export const transactionCreateSchema = Joi.object({
   walletId: Joi.number().integer().positive().required(),
   categoryId: Joi.number().integer().positive().required(),
   type: Joi.string().valid('income', 'expense').required(),
-  amount: Joi.number().positive().required(),
+  amount: Joi.number().integer().positive().required(),
+  note: Joi.string().allow('', null).max(500),
+  date: Joi.date().iso(),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
+});
+
+export const transactionUpdateSchema = Joi.object({
+  walletId: Joi.number().integer().positive().required(),
+  categoryId: Joi.number().integer().positive().required(),
+  type: Joi.string().valid('income', 'expense').required(),
+  amount: Joi.number().integer().positive().required(),
   note: Joi.string().allow('', null).max(500),
   date: Joi.date().iso(),
 });
@@ -110,7 +184,7 @@ export const transactionQuerySchema = Joi.object({
 export const budgetCreateSchema = Joi.object({
   categoryId: Joi.number().integer().positive().required(),
   walletId: Joi.number().integer().positive().required(),
-  amount: Joi.number().positive().required(),
+  amount: Joi.number().integer().positive().required(),
   month: Joi.number().integer().min(1).max(12).required(),
   year: Joi.number().integer().min(2000).max(2100).required(),
 });
@@ -118,7 +192,7 @@ export const budgetCreateSchema = Joi.object({
 export const budgetUpdateSchema = Joi.object({
   categoryId: Joi.number().integer().positive(),
   walletId: Joi.number().integer().positive(),
-  amount: Joi.number().positive(),
+  amount: Joi.number().integer().positive(),
   month: Joi.number().integer().min(1).max(12),
   year: Joi.number().integer().min(2000).max(2100),
 }).min(1);
@@ -300,19 +374,19 @@ export const reportSavingsSchema = Joi.object({
 export const goalCreateSchema = Joi.object({
   walletId: Joi.number().integer().positive().required(),
   name: Joi.string().trim().min(1).max(100).required(),
-  targetAmount: Joi.number().positive().required(),
+  targetAmount: Joi.number().integer().positive().required(),
   targetDate: Joi.date().iso().required(),
 });
 
 export const goalUpdateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(100),
-  targetAmount: Joi.number().positive(),
+  targetAmount: Joi.number().integer().positive(),
   targetDate: Joi.date().iso(),
   walletId: Joi.number().integer().positive(),
   status: Joi.string().valid('active', 'completed', 'overdue'),
 }).min(1);
 
 export const goalTransactionSchema = Joi.object({
-  amount: Joi.number().positive().required(),
+  amount: Joi.number().integer().positive().required(),
   note: Joi.string().allow('', null).max(500),
 });

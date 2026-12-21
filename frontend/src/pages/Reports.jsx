@@ -162,7 +162,7 @@ export function Reports() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, trendPeriodType, trendPeriodCount, year, month, quarter]);
 
-  useRealtime(['reports', 'transactions', 'budgets', 'goals', 'savings'], refreshActiveTab);
+  useRealtime(['reports', 'wallets', 'transactions', 'budgets', 'goals', 'savings'], refreshActiveTab);
 
   return (
     <div className="space-y-6">

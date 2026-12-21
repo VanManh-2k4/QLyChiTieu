@@ -64,8 +64,8 @@ export function removeAccount(userId, id) {
         wallet = wallets[0];
       }
 
-      walletRepository.adjustBalance(wallet.id, existing.balance);
-      savingsRepository.adjustSavingsBalance(id, -existing.balance);
+      walletRepository.adjustBalance(wallet.id, Math.round(Number(existing.balance)), userId);
+      savingsRepository.adjustSavingsBalance(id, -Math.round(Number(existing.balance)));
       savingsRepository.insertTransfer({
         userId,
         walletId: wallet.id,
@@ -97,40 +97,39 @@ export function removeAccount(userId, id) {
 }
 
 export function createTransfer(userId, body) {
-  const { walletId, savingsId, direction, amount, note, date } = body;
-  const wallet = walletRepository.findByIdForUser(walletId, userId);
-  if (!wallet) {
-    const err = new Error('Wallet not found');
-    err.status = 404;
-    throw err;
-  }
-  const savings = savingsRepository.findAccountForUser(savingsId, userId);
-  if (!savings) {
-    const err = new Error('Savings account not found');
-    err.status = 404;
+  const { walletId, savingsId, direction, note, date } = body;
+  const amount = Math.round(Number(body.amount));
+  if (!Number.isInteger(amount) || amount <= 0) {
+    const err = new Error('Số tiền phải là số nguyên lớn hơn 0 (VNĐ)');
+    err.status = 400;
     throw err;
   }
 
   const db = getDb();
   const run = db.transaction(() => {
+    const wallet = walletRepository.findByIdForUser(walletId, userId);
+    walletRepository.assertWalletActive(wallet, 'thực hiện giao dịch quỹ tiết kiệm');
+    const savings = savingsRepository.findAccountForUser(savingsId, userId);
+    if (!savings) {
+      const err = new Error('Không tìm thấy quỹ tiết kiệm');
+      err.status = 404;
+      throw err;
+    }
+
     if (direction === 'deposit') {
-      if (wallet.balance < amount) {
-        const err = new Error('Insufficient balance in wallet');
-        err.status = 400;
-        throw err;
-      }
-      walletRepository.adjustBalance(walletId, -amount);
+      // Atomic conditional debit ensures wallet balance never goes negative
+      walletRepository.adjustBalance(walletId, -amount, userId);
       savingsRepository.adjustSavingsBalance(savingsId, amount);
     } else {
-      if (savings.balance < amount) {
-        const err = new Error('Insufficient balance in savings account');
+      if (Number(savings.balance) < amount) {
+        const err = new Error('Số dư quỹ tiết kiệm không đủ để rút');
         err.status = 400;
         throw err;
       }
       savingsRepository.adjustSavingsBalance(savingsId, -amount);
-      walletRepository.adjustBalance(walletId, amount);
+      walletRepository.adjustBalance(walletId, amount, userId);
     }
-    return savingsRepository.insertTransfer({
+    const created = savingsRepository.insertTransfer({
       userId,
       walletId,
       savingsId,
@@ -139,9 +138,10 @@ export function createTransfer(userId, body) {
       note,
       date,
     });
+    return { created, wallet, savings };
   });
 
-  const created = run();
+  const { created, wallet, savings } = run();
   logActivity({
     userId,
     actionType: 'create',

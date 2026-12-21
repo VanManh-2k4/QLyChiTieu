@@ -21,6 +21,8 @@ export function initDb() {
   }
 
   dbInstance = new Database(config.dbPath);
+  dbInstance.pragma('journal_mode = WAL');
+  dbInstance.pragma('busy_timeout = 5000');
   dbInstance.pragma('foreign_keys = ON');
 
   dbInstance.exec(`
@@ -42,10 +44,40 @@ export function initDb() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       userId INTEGER NOT NULL,
       name TEXT NOT NULL,
-      balance REAL DEFAULT 0,
+      type TEXT DEFAULT 'cash',
+      balance INTEGER DEFAULT 0,
+      initialBalance INTEGER DEFAULT 0,
+      description TEXT,
+      color TEXT DEFAULT 'indigo',
+      icon TEXT DEFAULT 'wallet',
+      status TEXT DEFAULT 'active' CHECK(status IN ('active','inactive')),
       isDeleted INTEGER DEFAULT 0,
+      createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (userId) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS wallet_transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      userId INTEGER NOT NULL,
+      fromWalletId INTEGER NOT NULL,
+      toWalletId INTEGER NOT NULL,
+      amount INTEGER NOT NULL CHECK(amount > 0),
+      note TEXT,
+      date DATETIME DEFAULT CURRENT_TIMESTAMP,
+      idempotencyKey TEXT,
+      isReverted INTEGER DEFAULT 0,
+      revertedAt DATETIME,
+      createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (userId) REFERENCES users(id),
+      FOREIGN KEY (fromWalletId) REFERENCES wallets(id),
+      FOREIGN KEY (toWalletId) REFERENCES wallets(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_wallet_transfers_user_date ON wallet_transfers(userId, date);
+    CREATE INDEX IF NOT EXISTS idx_wallet_transfers_from ON wallet_transfers(fromWalletId);
+    CREATE INDEX IF NOT EXISTS idx_wallet_transfers_to ON wallet_transfers(toWalletId);
 
     CREATE TABLE IF NOT EXISTS categories (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,6 +96,7 @@ export function initDb() {
       amount REAL NOT NULL CHECK(amount > 0),
       note TEXT,
       date DATETIME DEFAULT CURRENT_TIMESTAMP,
+      idempotencyKey TEXT,
       FOREIGN KEY (userId) REFERENCES users(id),
       FOREIGN KEY (walletId) REFERENCES wallets(id),
       FOREIGN KEY (categoryId) REFERENCES categories(id)
@@ -280,6 +313,76 @@ function migrate(db) {
       WHERE walletId IS NULL
     `);
   }
+
+  const walletCols = db.prepare(`PRAGMA table_info(wallets)`).all();
+  const hasWalletCol = (name) => walletCols.some((c) => c.name === name);
+  if (!hasWalletCol('type')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN type TEXT DEFAULT 'cash';`);
+    db.exec(`UPDATE wallets SET type = 'cash' WHERE type IS NULL;`);
+  }
+  if (!hasWalletCol('initialBalance')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN initialBalance INTEGER DEFAULT 0;`);
+    db.exec(`UPDATE wallets SET initialBalance = 0 WHERE initialBalance IS NULL;`);
+  }
+  if (!hasWalletCol('description')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN description TEXT;`);
+  }
+  if (!hasWalletCol('color')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN color TEXT DEFAULT 'indigo';`);
+    db.exec(`UPDATE wallets SET color = 'indigo' WHERE color IS NULL;`);
+  }
+  if (!hasWalletCol('icon')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN icon TEXT DEFAULT 'wallet';`);
+    db.exec(`UPDATE wallets SET icon = 'wallet' WHERE icon IS NULL;`);
+  }
+  if (!hasWalletCol('createdAt')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN createdAt DATETIME;`);
+    db.exec(`UPDATE wallets SET createdAt = CURRENT_TIMESTAMP WHERE createdAt IS NULL;`);
+  }
+  if (!hasWalletCol('updatedAt')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN updatedAt DATETIME;`);
+    db.exec(`UPDATE wallets SET updatedAt = COALESCE(createdAt, CURRENT_TIMESTAMP) WHERE updatedAt IS NULL;`);
+  }
+  if (!hasWalletCol('status')) {
+    db.exec(`ALTER TABLE wallets ADD COLUMN status TEXT DEFAULT 'active';`);
+    db.exec(`UPDATE wallets SET status = 'active' WHERE status IS NULL OR status = '';`);
+  }
+
+  const txCols = db.prepare(`PRAGMA table_info(transactions)`).all();
+  const hasTxCol = (name) => txCols.some((c) => c.name === name);
+  if (!hasTxCol('idempotencyKey')) {
+    db.exec(`ALTER TABLE transactions ADD COLUMN idempotencyKey TEXT;`);
+  }
+
+  const wtCols = db.prepare(`PRAGMA table_info(wallet_transfers)`).all();
+  const hasWtCol = (name) => wtCols.some((c) => c.name === name);
+  if (!hasWtCol('idempotencyKey')) {
+    db.exec(`ALTER TABLE wallet_transfers ADD COLUMN idempotencyKey TEXT;`);
+  }
+  if (!hasWtCol('isReverted')) {
+    db.exec(`ALTER TABLE wallet_transfers ADD COLUMN isReverted INTEGER DEFAULT 0;`);
+    db.exec(`UPDATE wallet_transfers SET isReverted = 0 WHERE isReverted IS NULL;`);
+  }
+  if (!hasWtCol('revertedAt')) {
+    db.exec(`ALTER TABLE wallet_transfers ADD COLUMN revertedAt DATETIME;`);
+  }
+  if (!hasWtCol('createdAt')) {
+    db.exec(`ALTER TABLE wallet_transfers ADD COLUMN createdAt DATETIME;`);
+    db.exec(`UPDATE wallet_transfers SET createdAt = COALESCE(date, CURRENT_TIMESTAMP) WHERE createdAt IS NULL;`);
+  }
+  if (!hasWtCol('updatedAt')) {
+    db.exec(`ALTER TABLE wallet_transfers ADD COLUMN updatedAt DATETIME;`);
+    db.exec(`UPDATE wallet_transfers SET updatedAt = COALESCE(createdAt, CURRENT_TIMESTAMP) WHERE updatedAt IS NULL;`);
+  }
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_user_idempotency
+      ON transactions(userId, idempotencyKey)
+      WHERE idempotencyKey IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_transfers_user_idempotency
+      ON wallet_transfers(userId, idempotencyKey)
+      WHERE idempotencyKey IS NOT NULL;
+  `);
 
   ensurePresetCategories(db);
 }

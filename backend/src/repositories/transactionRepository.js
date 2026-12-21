@@ -8,16 +8,31 @@ export function insert({
   amount,
   note,
   date,
+  idempotencyKey = null,
 }) {
   const db = getDb();
   const d = date ? new Date(date).toISOString() : new Date().toISOString();
   const r = db
     .prepare(
-      `INSERT INTO transactions (userId, walletId, categoryId, type, amount, note, date)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO transactions (userId, walletId, categoryId, type, amount, note, date, idempotencyKey)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(userId, walletId, categoryId, type, amount, note ?? null, d);
+    .run(userId, walletId, categoryId, type, Math.round(Number(amount)), note ?? null, d, idempotencyKey || null);
   return db.prepare('SELECT * FROM transactions WHERE id = ?').get(r.lastInsertRowid);
+}
+
+export function findByIdempotencyKey(userId, idempotencyKey) {
+  if (!idempotencyKey) return null;
+  const db = getDb();
+  return db
+    .prepare(
+      `SELECT t.*, c.name AS categoryName, w.name AS walletName
+       FROM transactions t
+       JOIN categories c ON c.id = t.categoryId
+       JOIN wallets w ON w.id = t.walletId
+       WHERE t.userId = ? AND t.idempotencyKey = ?`
+    )
+    .get(userId, idempotencyKey);
 }
 
 export function listForUser(userId, filters, pagination) {
@@ -302,7 +317,7 @@ export function update(id, { walletId, categoryId, type, amount, note, date }) {
        SET walletId = ?, categoryId = ?, type = ?, amount = ?, note = ?, date = ?
        WHERE id = ?`
     )
-    .run(walletId, categoryId, type, amount, note ?? null, d, id);
+    .run(walletId, categoryId, type, Math.round(Number(amount)), note ?? null, d, id);
   if (r.changes === 0) {
     return null;
   }

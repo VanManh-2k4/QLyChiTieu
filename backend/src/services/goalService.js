@@ -37,11 +37,7 @@ export function createGoal(userId, goalData) {
   }
   
   const wallet = walletRepository.findByIdForUser(value.walletId, userId);
-  if (!wallet) {
-    const err = new Error('Ví không tồn tại. Vui lòng chọn ví khác.');
-    err.status = 404;
-    throw err;
-  }
+  walletRepository.assertWalletActive(wallet, 'tạo mục tiêu tiết kiệm mới');
   
   const goal = goalRepository.create({
     userId,
@@ -110,9 +106,7 @@ export function deleteGoal(id, userId) {
     if (goal.currentAmount > 0) {
       const wallet = walletRepository.findByIdForUser(goal.walletId, userId);
       if (wallet) {
-        walletRepository.update(goal.walletId, userId, {
-          balance: wallet.balance + goal.currentAmount
-        });
+        walletRepository.adjustBalance(goal.walletId, Math.round(Number(goal.currentAmount)), userId);
       }
     }
     
@@ -146,49 +140,47 @@ export function addFunds(id, userId, transactionData) {
   
   const db = getDb();
   const result = db.transaction(() => {
-    const wallet = walletRepository.findByIdForUser(goal.walletId, userId);
-    if (!wallet) {
-      throw new Error('Wallet not found');
-    }
-    
-    if (wallet.balance < value.amount) {
-      const err = new Error(`Ví "${wallet.name}" chỉ có ${wallet.balance.toLocaleString('vi-VN')}đ, không đủ để thêm ${value.amount.toLocaleString('vi-VN')}đ vào mục tiêu.`);
-      err.status = 400;
+    const freshGoal = goalRepository.getById(id, userId);
+    if (!freshGoal) {
+      const err = new Error('Goal not found');
+      err.status = 404;
       throw err;
     }
-    
-    walletRepository.update(goal.walletId, userId, {
-      balance: wallet.balance - value.amount
-    });
-    
-    const newAmount = goal.currentAmount + value.amount;
+    const wallet = walletRepository.findByIdForUser(freshGoal.walletId, userId);
+    walletRepository.assertWalletActive(wallet, 'thực hiện giao dịch mục tiêu');
+
+    const depositAmount = Math.round(Number(value.amount));
+    // Atomic conditional debit ensures wallet balance never goes negative
+    walletRepository.adjustBalance(freshGoal.walletId, -depositAmount, userId);
+
+    const newAmount = Math.round(Number(freshGoal.currentAmount)) + depositAmount;
     goalRepository.updateCurrentAmount(id, userId, newAmount);
-    
+
     goalRepository.createTransaction({
       goalId: id,
       userId,
-      walletId: goal.walletId,
-      amount: value.amount,
+      walletId: freshGoal.walletId,
+      amount: depositAmount,
       type: 'deposit',
       note: value.note
     });
-    
+
     logActivity({
       userId,
       actionType: 'goal_deposit',
       entityType: 'goal',
       entityId: id,
       title: 'Thêm tiền vào mục tiêu tiết kiệm',
-      details: `Mục tiêu: ${goal.name} | Số tiền: ${value.amount}${value.note ? ' | Ghi chú: ' + value.note : ''}`,
-      amount: value.amount,
+      details: `Mục tiêu: ${freshGoal.name} | Số tiền: ${depositAmount}${value.note ? ' | Ghi chú: ' + value.note : ''}`,
+      amount: depositAmount,
     });
-    
+
     const updatedGoal = goalRepository.getById(id, userId);
     const stats = calculateGoalStats(updatedGoal);
     const newStatus = determineStatus(updatedGoal, stats);
     goalRepository.update(id, userId, { status: newStatus });
-    
-    return { wallet, goal, updatedGoal, stats };
+
+    return { wallet, goal: freshGoal, updatedGoal, stats };
   })();
 
   checkGoalProgressNotifications(userId, result.updatedGoal, result.stats);
@@ -225,42 +217,50 @@ export function withdrawFunds(id, userId, transactionData) {
   
   const db = getDb();
   const result = db.transaction(() => {
-    const wallet = walletRepository.findByIdForUser(goal.walletId, userId);
-    if (!wallet) {
-      throw new Error('Wallet not found');
+    const freshGoal = goalRepository.getById(id, userId);
+    if (!freshGoal) {
+      const err = new Error('Goal not found');
+      err.status = 404;
+      throw err;
     }
-    walletRepository.update(goal.walletId, userId, {
-      balance: wallet.balance + value.amount
-    });
-    
-    const newAmount = goal.currentAmount - value.amount;
+    const withdrawAmount = Math.round(Number(value.amount));
+    if (Number(freshGoal.currentAmount) < withdrawAmount) {
+      const err = new Error('Số dư mục tiêu không đủ để rút');
+      err.status = 400;
+      throw err;
+    }
+    const wallet = walletRepository.findByIdForUser(freshGoal.walletId, userId);
+    walletRepository.assertWalletActive(wallet, 'thực hiện giao dịch mục tiêu');
+    walletRepository.adjustBalance(freshGoal.walletId, withdrawAmount, userId);
+
+    const newAmount = Math.round(Number(freshGoal.currentAmount)) - withdrawAmount;
     goalRepository.updateCurrentAmount(id, userId, newAmount);
-    
+
     goalRepository.createTransaction({
       goalId: id,
       userId,
-      walletId: goal.walletId,
-      amount: value.amount,
+      walletId: freshGoal.walletId,
+      amount: withdrawAmount,
       type: 'withdraw',
       note: value.note
     });
-    
+
     logActivity({
       userId,
       actionType: 'goal_withdraw',
       entityType: 'goal',
       entityId: id,
       title: 'Rút tiền từ mục tiêu tiết kiệm',
-      details: `Mục tiêu: ${goal.name} | Số tiền: ${value.amount}${value.note ? ' | Ghi chú: ' + value.note : ''}`,
-      amount: value.amount,
+      details: `Mục tiêu: ${freshGoal.name} | Số tiền: ${withdrawAmount}${value.note ? ' | Ghi chú: ' + value.note : ''}`,
+      amount: withdrawAmount,
     });
-    
+
     const updatedGoal = goalRepository.getById(id, userId);
     const stats = calculateGoalStats(updatedGoal);
     const newStatus = determineStatus(updatedGoal, stats);
     goalRepository.update(id, userId, { status: newStatus });
-    
-    return { wallet, goal, updatedGoal, stats };
+
+    return { wallet, goal: freshGoal, updatedGoal, stats };
   })();
   
   const finalGoal = goalRepository.getById(id, userId);

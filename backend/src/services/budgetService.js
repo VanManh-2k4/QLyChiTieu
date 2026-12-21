@@ -80,11 +80,7 @@ export function create(userId, data) {
     throw err;
   }
   const wallet = walletRepository.findByIdForUser(data.walletId, userId);
-  if (!wallet) {
-    const err = new Error('Wallet not found');
-    err.status = 404;
-    throw err;
-  }
+  walletRepository.assertWalletActive(wallet, 'tạo ngân sách mới');
   const walletBalance = Number(wallet.balance);
   const budgetAmount = Number(data.amount);
   if (walletBalance <= 0) {

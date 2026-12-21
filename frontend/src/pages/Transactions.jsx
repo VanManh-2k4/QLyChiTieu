@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Edit3,
   Plus,
   Receipt,
   Search,
@@ -131,6 +132,7 @@ export function Transactions() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [editingTx, setEditingTx] = useState(null);
 
   const load = async (p = page) => {
     const [monthYear, monthPart] = calendarMonth.split('-');
@@ -229,6 +231,26 @@ export function Transactions() {
     loadMonthTransactions();
   });
 
+  const openEdit = (tx) => {
+    setErr('');
+    setPageErr('');
+    setCategoryFilter('');
+    setShowAllCategories(false);
+    setEditingTx(tx);
+    const dt = tx.date ? new Date(tx.date) : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const localDt = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+    setForm({
+      walletId: String(tx.walletId),
+      categoryId: String(tx.categoryId),
+      type: tx.type,
+      amount: formatNumberInput(String(Math.round(Number(tx.amount)))),
+      note: tx.note || '',
+      date: localDt,
+    });
+    setOpen(true);
+  };
+
   const handleDelete = (tx) => {
     setPageErr('');
     setDeleteConfirm(tx);
@@ -254,8 +276,8 @@ export function Transactions() {
     e.preventDefault();
     setErr('');
     const amount = Number(unformatNumberInput(form.amount));
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setErr('Số tiền phải lớn hơn 0');
+    if (!Number.isInteger(amount) || amount <= 0) {
+      setErr('Số tiền phải là số nguyên lớn hơn 0 (VNĐ)');
       return;
     }
     if (!form.categoryId) {
@@ -274,16 +296,28 @@ export function Transactions() {
       }
 
       setSubmitting(true);
-      await api.post('/transactions', {
+      const payload = {
         walletId: walletIdToUse,
         categoryId: Number(form.categoryId),
         type: form.type,
         amount,
         note: form.note || undefined,
         date: form.date ? new Date(form.date).toISOString() : undefined,
-      });
+      };
+      if (editingTx) {
+        await api.put(`/transactions/${editingTx.id}`, payload);
+      } else {
+        const key =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `tx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        await api.post('/transactions', payload, {
+          headers: { 'Idempotency-Key': key },
+        });
+      }
 
       setOpen(false);
+      setEditingTx(null);
       setShowAllCategories(false);
       setCategoryFilter('');
       setForm({
@@ -299,7 +333,7 @@ export function Transactions() {
       setErr(
         ex.response?.data?.message ||
           ex.response?.data?.details?.join?.(', ') ||
-          'Không thể tạo giao dịch'
+          (editingTx ? 'Không thể cập nhật giao dịch' : 'Không thể tạo giao dịch')
       );
     } finally {
       setSubmitting(false);
@@ -446,8 +480,9 @@ export function Transactions() {
             size="lg"
             onClick={() => {
               setErr('');
+              setEditingTx(null);
               setCategoryFilter('');
-              setForm((f) => ({ ...f, date: nowLocalDateTime() }));
+              setForm({ ...initialTransactionForm, date: nowLocalDateTime() });
               setOpen(true);
             }}
           >
@@ -668,6 +703,15 @@ export function Transactions() {
                       <Button
                         variant="ghost"
                         size="icon-sm"
+                        aria-label="Sửa giao dịch"
+                        onClick={() => openEdit(tx)}
+                        className="text-app-muted hover:text-app-primary"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
                         aria-label="Xóa giao dịch"
                         onClick={() => handleDelete(tx)}
                         className="text-app-muted hover:text-app-danger"
@@ -704,12 +748,13 @@ export function Transactions() {
               <TableHead>Loại</TableHead>
               <TableHead align="right">Số tiền</TableHead>
               <TableHead>Ghi chú</TableHead>
+              <TableHead align="right">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableEmpty
-                colSpan={6}
+                colSpan={7}
                 icon={Receipt}
                 message="Chưa có giao dịch nào trong tháng này."
               />
@@ -745,6 +790,28 @@ export function Transactions() {
                     </TableCell>
                     <TableCell className="max-w-xs truncate text-app-muted">
                       {r.note || '—'}
+                    </TableCell>
+                    <TableCell align="right">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Sửa giao dịch"
+                          onClick={() => openEdit(r)}
+                          className="text-app-muted hover:text-app-primary"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Xóa giao dịch"
+                          onClick={() => handleDelete(r)}
+                          className="text-app-muted hover:text-app-danger"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -787,12 +854,17 @@ export function Transactions() {
         open={open}
         onClose={() => {
           setErr('');
+          setEditingTx(null);
           setCategoryFilter('');
           setShowAllCategories(false);
           setOpen(false);
         }}
-        title="Thêm giao dịch mới"
-        description="Ghi nhận khoản thu hoặc chi mới vào ví của bạn."
+        title={editingTx ? 'Sửa giao dịch' : 'Thêm giao dịch mới'}
+        description={
+          editingTx
+            ? 'Ảnh hưởng giao dịch cũ sẽ được hoàn nguyên trước khi áp dụng giao dịch mới.'
+            : 'Ghi nhận khoản thu hoặc chi mới vào ví của bạn.'
+        }
         size="sm"
       >
         <form onSubmit={submit} className="space-y-4">
@@ -991,6 +1063,7 @@ export function Transactions() {
               fullWidth
               onClick={() => {
                 setErr('');
+                setEditingTx(null);
                 setCategoryFilter('');
                 setShowAllCategories(false);
                 setOpen(false);
@@ -999,7 +1072,7 @@ export function Transactions() {
               Hủy
             </Button>
             <Button type="submit" loading={submitting} fullWidth>
-              Lưu giao dịch
+              {editingTx ? 'Cập nhật giao dịch' : 'Lưu giao dịch'}
             </Button>
           </div>
         </form>
