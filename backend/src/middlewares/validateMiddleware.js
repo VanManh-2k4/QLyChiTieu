@@ -9,7 +9,7 @@ export function validateBody(schema) {
       console.error("VALIDATION ERROR (BODY):", error.details);
       return res.status(400).json({
         success: false,
-        message: 'Validation error',
+        message: 'Dữ liệu đầu vào không hợp lệ',
         error: error.message,
         details: error.details.map((d) => d.message),
       });
@@ -31,7 +31,7 @@ export function validateQuery(schema) {
       console.error("VALIDATION ERROR (QUERY):", error.details);
       return res.status(400).json({
         success: false,
-        message: 'Validation error',
+        message: 'Dữ liệu đầu vào không hợp lệ',
         error: error.message,
         details: error.details.map((d) => d.message),
       });
@@ -53,7 +53,7 @@ export function validateParams(schema) {
       console.error("VALIDATION ERROR (PARAMS):", error.details);
       return res.status(400).json({
         success: false,
-        message: 'Validation error',
+        message: 'Dữ liệu đầu vào không hợp lệ',
         error: error.message,
         details: error.details.map((d) => d.message),
       });

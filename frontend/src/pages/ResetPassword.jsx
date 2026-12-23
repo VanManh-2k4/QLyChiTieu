@@ -82,7 +82,6 @@ export function ResetPassword() {
   return (
     <AuthLayout
       title="Đặt lại mật khẩu"
-      subtitle="Nhập token xác nhận và mật khẩu mới cho tài khoản"
       topSlot={
         <Link
           to="/login"

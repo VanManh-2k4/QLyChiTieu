@@ -75,7 +75,7 @@ export function create(userId, data) {
   assertNotFuturePeriod(data.month, data.year);
   const cat = categoryRepository.findById(data.categoryId, userId);
   if (!cat || cat.type !== 'expense') {
-    const err = new Error('Budget requires an expense category');
+    const err = new Error('Ngân sách chỉ áp dụng cho danh mục chi tiêu');
     err.status = 400;
     throw err;
   }
@@ -111,7 +111,7 @@ export function create(userId, data) {
     return enrichWithSpend(b, userId);
   } catch (e) {
     if (isUniqueConstraint(e)) {
-      const err = new Error('Budget already exists for this category and month');
+      const err = new Error('Ngân sách cho danh mục này trong tháng đã tồn tại');
       err.status = 409;
       throw err;
     }
@@ -128,14 +128,14 @@ function isUniqueConstraint(e) {
 export function update(userId, id, data) {
   const existing = budgetRepository.findById(id, userId);
   if (!existing) {
-    const err = new Error('Budget not found');
+    const err = new Error('Không tìm thấy ngân sách');
     err.status = 404;
     throw err;
   }
   if (data.categoryId) {
     const cat = categoryRepository.findById(data.categoryId, userId);
     if (!cat || cat.type !== 'expense') {
-      const err = new Error('Budget requires an expense category');
+      const err = new Error('Ngân sách chỉ áp dụng cho danh mục chi tiêu');
       err.status = 400;
       throw err;
     }
@@ -152,7 +152,7 @@ export function update(userId, id, data) {
   if (nextWalletId !== currentWalletId) {
     const nextWallet = walletRepository.findByIdForUser(nextWalletId, userId);
     if (!nextWallet) {
-      const err = new Error('Wallet not found');
+      const err = new Error('Không tìm thấy ví');
       err.status = 404;
       throw err;
     }
@@ -175,7 +175,7 @@ export function update(userId, id, data) {
     return enrichWithSpend(b, userId);
   } catch (e) {
     if (isUniqueConstraint(e)) {
-      const err = new Error('Budget already exists for this category and month');
+      const err = new Error('Ngân sách cho danh mục này trong tháng đã tồn tại');
       err.status = 409;
       throw err;
     }
@@ -186,7 +186,7 @@ export function update(userId, id, data) {
 export function remove(userId, id) {
   const existing = budgetRepository.findById(id, userId);
   if (!existing) {
-    const err = new Error('Budget not found');
+    const err = new Error('Không tìm thấy ngân sách');
     err.status = 404;
     throw err;
   }
@@ -236,7 +236,7 @@ export function remove(userId, id) {
 export function detail(userId, id) {
   const budget = budgetRepository.findById(id, userId);
   if (!budget) {
-    const err = new Error('Budget not found');
+    const err = new Error('Không tìm thấy ngân sách');
     err.status = 404;
     throw err;
   }

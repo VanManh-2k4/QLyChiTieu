@@ -53,7 +53,14 @@ export const Input = forwardRef(function Input(
             error && 'border-app-danger hover:border-app-danger',
             className
           )}
-          style={error ? { borderColor: 'var(--app-danger)' } : undefined}
+          style={
+            error
+              ? {
+                  borderColor: 'var(--app-danger)',
+                  boxShadow: '0 0 0 2px rgba(244, 63, 94, 0.22)',
+                }
+              : undefined
+          }
           {...props}
         />
         {rightSlot && (

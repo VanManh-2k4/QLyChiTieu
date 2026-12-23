@@ -1,4 +1,5 @@
 import { getDb } from '../database/db.js';
+import { cleanEntityName, normalizeNameKey } from '../utils/nameNormalizer.js';
 
 function toIntVnd(value) {
   const num = Number(value);
@@ -84,6 +85,23 @@ export function listByUser(userId, status = 'active') {
     .all(userId);
 }
 
+export function findByNormalizedName(userId, normalizedName, excludeId = null) {
+  if (!normalizedName) return null;
+  const db = getDb();
+  if (excludeId != null) {
+    return db
+      .prepare(
+        'SELECT * FROM wallets WHERE userId = ? AND normalizedName = ? AND isDeleted = 0 AND id != ? LIMIT 1'
+      )
+      .get(userId, normalizedName, Number(excludeId));
+  }
+  return db
+    .prepare(
+      'SELECT * FROM wallets WHERE userId = ? AND normalizedName = ? AND isDeleted = 0 LIMIT 1'
+    )
+    .get(userId, normalizedName);
+}
+
 export function create({
   userId,
   name,
@@ -100,15 +118,18 @@ export function create({
     err.status = 400;
     throw err;
   }
+  const cleanName = cleanEntityName(name);
+  const normName = normalizeNameKey(cleanName);
   const now = new Date().toISOString();
   const r = db
     .prepare(
-      `INSERT INTO wallets (userId, name, type, balance, initialBalance, description, color, icon, createdAt, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO wallets (userId, name, normalizedName, type, balance, initialBalance, description, color, icon, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       userId,
-      name,
+      cleanName,
+      normName,
       type,
       safeInitial,
       safeInitial,
@@ -130,8 +151,11 @@ export function update(
   const fields = [];
   const vals = [];
   if (name !== undefined) {
+    const cleanName = cleanEntityName(name);
     fields.push('name = ?');
-    vals.push(name);
+    vals.push(cleanName);
+    fields.push('normalizedName = ?');
+    vals.push(normalizeNameKey(cleanName));
   }
   if (type !== undefined) {
     fields.push('type = ?');
@@ -267,11 +291,18 @@ export function getLinkedCounts(walletId, userId) {
   const budgets = db
     .prepare('SELECT COUNT(*) AS c FROM budgets WHERE walletId = ? AND userId = ?')
     .get(walletId, userId).c;
+  const savingsAccounts = db
+    .prepare(
+      'SELECT COUNT(*) AS c FROM savings_accounts WHERE walletId = ? AND userId = ? AND isDeleted = 0'
+    )
+    .get(walletId, userId).c;
   const savingsTransfers = db
     .prepare('SELECT COUNT(*) AS c FROM savings_transfers WHERE walletId = ? AND userId = ?')
     .get(walletId, userId).c;
   const goals = db
-    .prepare('SELECT COUNT(*) AS c FROM saving_goals WHERE walletId = ? AND userId = ?')
+    .prepare(
+      'SELECT COUNT(*) AS c FROM saving_goals WHERE walletId = ? AND userId = ? AND COALESCE(isDeleted, 0) = 0'
+    )
     .get(walletId, userId).c;
   const savingTransactions = db
     .prepare('SELECT COUNT(*) AS c FROM saving_transactions WHERE walletId = ? AND userId = ?')
@@ -289,6 +320,7 @@ export function getLinkedCounts(walletId, userId) {
   return {
     transactions,
     budgets,
+    savingsAccounts,
     savingsTransfers,
     goals,
     savingTransactions,
@@ -297,6 +329,7 @@ export function getLinkedCounts(walletId, userId) {
     total:
       transactions +
       budgets +
+      savingsAccounts +
       savingsTransfers +
       goals +
       savingTransactions +
@@ -358,11 +391,35 @@ export function getWalletStats(walletId, userId) {
     )
     .all(userId, walletId, walletId);
 
+  const savingsRow = db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN direction = 'deposit' THEN amount ELSE 0 END), 0) AS depositTotal,
+         COALESCE(SUM(CASE WHEN direction = 'withdraw' THEN amount ELSE 0 END), 0) AS withdrawTotal
+       FROM savings_transfers
+       WHERE walletId = ? AND userId = ?`
+    )
+    .get(walletId, userId);
+
+  const goalRow = db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END), 0) AS depositTotal,
+         COALESCE(SUM(CASE WHEN type = 'withdraw' THEN amount ELSE 0 END), 0) AS withdrawTotal
+       FROM saving_transactions
+       WHERE walletId = ? AND userId = ?`
+    )
+    .get(walletId, userId);
+
   return {
     totalIncome: Math.round(Number(txRow.totalIncome || 0)),
     totalExpense: Math.round(Number(txRow.totalExpense || 0)),
     totalTransferIn: Math.round(Number(transferIn || 0)),
     totalTransferOut: Math.round(Number(transferOut || 0)),
+    totalSavingsDeposit: Math.round(Number(savingsRow?.depositTotal || 0)),
+    totalSavingsWithdraw: Math.round(Number(savingsRow?.withdrawTotal || 0)),
+    totalGoalDeposit: Math.round(Number(goalRow?.depositTotal || 0)),
+    totalGoalWithdraw: Math.round(Number(goalRow?.withdrawTotal || 0)),
     recentTransactions,
     recentTransfers,
   };

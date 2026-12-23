@@ -16,8 +16,8 @@ export function About() {
     },
     {
       icon: TrendingUp,
-      title: 'Giao dịch thông minh',
-      desc: 'Ghi nhận thu nhập và chi tiêu theo danh mục, lịch tháng trực quan.',
+      title: 'Giao dịch',
+      desc: 'Ghi nhận thu nhập và chi tiêu theo danh mục, lịch tháng.',
       colorVar: 'var(--app-income)',
       bgVar: 'var(--app-income-soft)',
       borderVar: 'var(--app-income-border)',
@@ -25,15 +25,15 @@ export function About() {
     {
       icon: PieChart,
       title: 'Ngân sách & Mục tiêu',
-      desc: 'Cảnh báo vượt hạn mức và tính toán tốc độ tiết kiệm hằng ngày.',
+      desc: 'Cảnh báo vượt hạn mức và theo dõi tiến độ tiết kiệm.',
       colorVar: 'var(--app-savings)',
       bgVar: 'var(--app-savings-soft)',
       borderVar: 'var(--app-savings-border)',
     },
     {
       icon: Zap,
-      title: 'Báo cáo trực quan',
-      desc: 'Phân tích xu hướng, sức khỏe tài chính và gợi ý tối ưu chi tiêu.',
+      title: 'Báo cáo & Phân tích',
+      desc: 'Xu hướng thu chi, sức khỏe tài chính và gợi ý tiết kiệm.',
       colorVar: 'var(--app-warning)',
       bgVar: 'var(--app-warning-soft)',
       borderVar: 'var(--app-warning-border)',
@@ -52,7 +52,6 @@ export function About() {
     <div className="space-y-6">
       <PageHeader
         title="Giới thiệu Spendify"
-        description="Ứng dụng theo dõi thu chi, ngân sách và mục tiêu tiết kiệm."
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
             ← Quay lại
@@ -159,9 +158,6 @@ export function About() {
                 v1.0.0
               </Badge>
             </div>
-            <p className="mt-2 text-xs text-app-muted">
-              Spendify — Quản lý chi tiêu cá nhân thông minh.
-            </p>
           </Card>
         </div>
       </div>

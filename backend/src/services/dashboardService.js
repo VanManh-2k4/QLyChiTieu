@@ -20,13 +20,17 @@ export function summary(userId, { dateFrom, dateTo }) {
     type: 'expense',
   });
   const balance = walletRepository.sumBalanceByUser(userId);
-  const savingsBalance = savingsRepository.sumSavingsBalanceByUser(userId) + goalRepository.sumCurrentAmountByUser(userId);
+  const savingsAccountsBalance = savingsRepository.sumSavingsBalanceByUser(userId);
+  const savingsGoalsBalance = Math.round(Number(goalRepository.sumCurrentAmountByUser(userId) || 0));
+  const savingsBalance = savingsAccountsBalance + savingsGoalsBalance;
   const budgetTotal = budgetRepository.sumAmountByUserCurrentMonth(userId);
   return {
     income,
     expense,
     balance,
     savingsBalance,
+    savingsAccountsBalance,
+    savingsGoalsBalance,
     budgetTotal,
     netWorth: balance + savingsBalance,
     period: { dateFrom: df || null, dateTo: dt || null },

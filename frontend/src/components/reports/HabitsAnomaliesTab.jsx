@@ -87,9 +87,7 @@ export function HabitsAnomaliesTab({
                 <CardHeader bordered>
                   <div>
                     <CardTitle>Bản đồ nhiệt chi tiêu theo ngày</CardTitle>
-                    <CardDescription>
-                      Mật độ chi tiêu theo lịch thực tế tháng {month}/{year}
-                    </CardDescription>
+                    <CardDescription>Tháng {month}/{year}</CardDescription>
                   </div>
                 </CardHeader>
                 <div className="mb-2 grid grid-cols-7 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-app-muted">
@@ -220,9 +218,7 @@ export function HabitsAnomaliesTab({
             <CardHeader bordered>
               <div>
                 <CardTitle>Phát hiện chi tiêu bất thường</CardTitle>
-                <CardDescription>
-                  Các khoản chi vượt ngưỡng trung bình hoặc đột biến trong tháng {month}/{year}
-                </CardDescription>
+                <CardDescription>Tháng {month}/{year}</CardDescription>
               </div>
               {anomaliesData && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -242,7 +238,6 @@ export function HabitsAnomaliesTab({
               <EmptyState
                 icon={CheckCircle2}
                 title="Không phát hiện chi tiêu bất thường"
-                description="Các giao dịch trong tháng này đều nằm trong biên độ ổn định."
               />
             ) : (
               <div className="space-y-3">

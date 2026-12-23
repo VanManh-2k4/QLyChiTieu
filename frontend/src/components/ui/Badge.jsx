@@ -97,7 +97,11 @@ export function Badge({
           aria-hidden="true"
         />
       )}
-      {Icon && <Icon className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} />}
+      {Icon && (
+        <Icon
+          className={size === 'sm' ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
+        />
+      )}
       {children}
     </span>
   );

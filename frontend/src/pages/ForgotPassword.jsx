@@ -42,7 +42,7 @@ export function ForgotPassword() {
   return (
     <AuthLayout
       title="Quên mật khẩu?"
-      subtitle="Nhập email của bạn để nhận hướng dẫn đặt lại mật khẩu"
+      subtitle="Nhập email để nhận mã đặt lại mật khẩu"
       topSlot={
         <Link
           to="/login"

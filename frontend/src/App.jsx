@@ -2,6 +2,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { AppRoutes } from './routes/AppRoutes.jsx';
 import { useAuth } from './hooks/useAuth.jsx';
 import { LoadingSpinner } from './components/ui/Motion.jsx';
+import { GlobalOverflowTooltip } from './components/ui/GlobalOverflowTooltip.jsx';
+import { ToastProvider } from './components/Toast.jsx';
 
 function Gate() {
   const { pathname } = useLocation();
@@ -27,5 +29,10 @@ function Gate() {
 }
 
 export default function App() {
-  return <Gate />;
+  return (
+    <ToastProvider>
+      <Gate />
+      <GlobalOverflowTooltip />
+    </ToastProvider>
+  );
 }

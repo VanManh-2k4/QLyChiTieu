@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle,
   CheckCircle,
   Download,
   FileJson,
@@ -74,7 +73,6 @@ export default function ExportModal({
       open={isOpen}
       onClose={isExporting ? undefined : onClose}
       title="Xuất dữ liệu"
-      description="Chọn định dạng và phạm vi thời gian để tải xuống."
       size="lg"
       footer={
         <>
@@ -93,20 +91,6 @@ export default function ExportModal({
       }
     >
       <div className="space-y-5">
-        {error && (
-          <div
-            className="flex items-start gap-3 rounded-xl border p-3.5 text-sm"
-            style={{
-              backgroundColor: 'var(--app-danger-soft)',
-              borderColor: 'var(--app-danger-border)',
-              color: 'var(--app-danger-text)',
-            }}
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
         <div>
           <label className="mb-2.5 block text-sm font-semibold text-app-text">
             Chọn định dạng xuất

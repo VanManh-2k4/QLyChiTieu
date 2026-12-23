@@ -22,12 +22,12 @@ export function createNotification({ userId, type, title, message }) {
 export function markAsRead(userId, notificationId) {
   const notification = notificationRepository.findById(notificationId);
   if (!notification) {
-    const err = new Error('Notification not found');
+    const err = new Error('Không tìm thấy thông báo');
     err.status = 404;
     throw err;
   }
   if (notification.userId !== userId) {
-    const err = new Error('Unauthorized');
+    const err = new Error('Bạn không có quyền thực hiện thao tác này');
     err.status = 403;
     throw err;
   }
@@ -41,12 +41,12 @@ export function markAllAsRead(userId) {
 export function deleteNotification(userId, notificationId) {
   const notification = notificationRepository.findById(notificationId);
   if (!notification) {
-    const err = new Error('Notification not found');
+    const err = new Error('Không tìm thấy thông báo');
     err.status = 404;
     throw err;
   }
   if (notification.userId !== userId) {
-    const err = new Error('Unauthorized');
+    const err = new Error('Bạn không có quyền thực hiện thao tác này');
     err.status = 403;
     throw err;
   }

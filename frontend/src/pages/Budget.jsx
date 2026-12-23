@@ -16,6 +16,7 @@ import {
 } from '../utils/dateLimit.js';
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
+import { useToast } from '../components/Toast.jsx';
 import {
   Badge,
   Button,
@@ -44,6 +45,7 @@ import {
 
 export function Budget() {
   const { confirm, confirmModal } = useConfirm();
+  const { showSuccess, showError } = useToast();
   const defaultMonth = String(new Date().getMonth() + 1);
   const defaultYear = String(new Date().getFullYear());
   const [rows, setRows] = useState([]);
@@ -59,7 +61,6 @@ export function Budget() {
     year: defaultYear,
   });
   const [submitting, setSubmitting] = useState(false);
-  const [err, setErr] = useState('');
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState(null);
@@ -82,45 +83,51 @@ export function Budget() {
     }
   };
 
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      window.location.href = '/login';
-      return;
-    }
-    (async () => {
+  const loadReferences = async () => {
+    try {
       const [catRes, walletRes] = await Promise.all([
         api.get('/categories'),
         api.get('/wallets'),
       ]);
       setCategories((catRes.data || []).filter((c) => c.type === 'expense'));
       setWallets(walletRes.data || []);
-    })();
+    } catch (ex) {
+      console.error('Error loading budget references:', ex);
+    }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      window.location.href = '/login';
+      return;
+    }
+    loadReferences();
     load();
     loadBudgetInsights();
   }, []);
 
-  useRealtime(['budgets', 'transactions', 'categories', 'wallets'], () => {
+  useRealtime(['budgets', 'transactions', 'categories', 'wallets', 'savings', 'goals'], () => {
+    loadReferences();
     load();
     loadBudgetInsights();
   });
 
   const submit = async (e) => {
     e.preventDefault();
-    setErr('');
     const amount = Number(unformatNumberInput(form.amount));
     const month = Number(form.month);
     const year = Number(form.year);
     if (!Number.isFinite(amount) || amount <= 0) {
-      setErr('Số tiền ngân sách phải lớn hơn 0');
+      showError('Số tiền ngân sách phải lớn hơn 0');
       return;
     }
     if (!Number.isInteger(month) || month < 1 || month > 12) {
-      setErr('Tháng không hợp lệ');
+      showError('Tháng không hợp lệ');
       return;
     }
     if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-      setErr('Năm phải nằm trong khoảng 2000 - 2100');
+      showError('Năm phải nằm trong khoảng 2000 - 2100');
       return;
     }
     try {
@@ -132,6 +139,7 @@ export function Budget() {
         month,
         year,
       });
+      showSuccess(`Đã tạo ngân sách tháng ${month}/${year} thành công!`);
       setForm({
         categoryId: '',
         walletId: '',
@@ -141,14 +149,13 @@ export function Budget() {
       });
       await Promise.all([load(), loadBudgetInsights()]);
     } catch (ex) {
-      setErr(ex.response?.data?.message || 'Không thể tạo ngân sách');
+      showError(ex.response?.data?.message || 'Không thể tạo ngân sách');
     } finally {
       setSubmitting(false);
     }
   };
 
   const remove = async (id) => {
-    setErr('');
     const ok = await confirm({
       title: 'Xác nhận xóa ngân sách',
       message: 'Bạn có muốn xóa ngân sách này không?',
@@ -158,9 +165,10 @@ export function Budget() {
     if (!ok) return;
     try {
       await api.delete(`/budgets/${id}`);
+      showSuccess('Đã xóa ngân sách thành công!');
       await Promise.all([load(), loadBudgetInsights()]);
     } catch (ex) {
-      setErr(ex.response?.data?.message || 'Không thể xóa ngân sách');
+      showError(ex.response?.data?.message || 'Không thể xóa ngân sách');
     }
   };
 
@@ -172,7 +180,7 @@ export function Budget() {
       setDetailData(data);
     } catch (ex) {
       setDetailData(null);
-      setErr(ex.response?.data?.message || 'Không tải được chi tiết ngân sách');
+      showError(ex.response?.data?.message || 'Không tải được chi tiết ngân sách');
     } finally {
       setDetailLoading(false);
     }
@@ -197,19 +205,6 @@ export function Budget() {
             <CardTitle>Tạo ngân sách</CardTitle>
           </div>
         </CardHeader>
-
-        {err && (
-          <div
-            className="mb-4 rounded-xl border px-4 py-3 text-sm font-medium"
-            style={{
-              backgroundColor: 'var(--app-warning-soft)',
-              borderColor: 'var(--app-warning-border)',
-              color: 'var(--app-warning-text)',
-            }}
-          >
-            {err}
-          </div>
-        )}
 
         <form
           onSubmit={submit}
@@ -451,9 +446,6 @@ export function Budget() {
                 <h2 className="text-section-title text-app-text">
                   Gợi ý chi tiêu theo từng khoản ngân sách
                 </h2>
-                <p className="text-xs text-app-muted">
-                  Phân tích tiến độ và định mức chi tiêu trung bình mỗi ngày
-                </p>
               </div>
             </div>
             <Badge variant="neutral">
@@ -631,7 +623,6 @@ export function Budget() {
           <EmptyState
             icon={Target}
             title="Không có dữ liệu"
-            description="Không tìm thấy thông tin chi tiết cho ngân sách này."
           />
         )}
       </Modal>

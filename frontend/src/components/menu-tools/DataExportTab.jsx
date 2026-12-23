@@ -1,9 +1,7 @@
-import { BarChart3, Clock, Database, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
-import { Badge, Button, Card, CardDescription, CardHeader, CardTitle } from '../ui/index.js';
+import { FileJson, FileSpreadsheet, FileText } from 'lucide-react';
+import { Badge, Button, Card } from '../ui/index.js';
 
 export function DataExportTab({
-  exportError,
-  clearExportError,
   isExporting,
   onOpenExportModal,
 }) {
@@ -12,7 +10,7 @@ export function DataExportTab({
       id: 'csv',
       title: 'CSV (.csv)',
       badge: 'UTF-8',
-      desc: 'Mở tốt bằng Excel & Google Sheets, kèm tóm tắt và bảng giao dịch.',
+      desc: 'Tương thích Excel & Google Sheets',
       icon: FileText,
       colorVar: 'var(--app-income)',
       bgVar: 'var(--app-income-soft)',
@@ -21,8 +19,8 @@ export function DataExportTab({
     {
       id: 'excel',
       title: 'Excel (.xlsx)',
-      badge: 'Chuyên nghiệp',
-      desc: 'Bảng tính định dạng chuẩn, tự căn chỉnh cột và bộ lọc dữ liệu.',
+      badge: 'Bảng tính',
+      desc: 'Định dạng bảng tính .xlsx',
       icon: FileSpreadsheet,
       colorVar: 'var(--app-savings)',
       bgVar: 'var(--app-savings-soft)',
@@ -32,7 +30,7 @@ export function DataExportTab({
       id: 'backup',
       title: 'Backup (.json)',
       badge: 'Sao lưu',
-      desc: 'Xuất toàn bộ dữ liệu phân tích và giao dịch để lưu trữ dự phòng.',
+      desc: 'Dữ liệu sao lưu .json',
       icon: FileJson,
       colorVar: 'var(--app-primary)',
       bgVar: 'var(--app-primary-soft)',
@@ -43,27 +41,8 @@ export function DataExportTab({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-section-title text-app-text">Quản lý & Xuất dữ liệu</h2>
-        <p className="mt-1 text-sm text-app-muted">
-          Xuất báo cáo tài chính hoặc sao lưu dữ liệu giao dịch theo phạm vi thời gian tùy chọn.
-        </p>
+        <h2 className="text-section-title text-app-text">Xuất dữ liệu</h2>
       </div>
-
-      {exportError && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            backgroundColor: 'var(--app-warning-soft)',
-            borderColor: 'var(--app-warning-border)',
-            color: 'var(--app-warning-text)',
-          }}
-        >
-          <span>{exportError}</span>
-          <Button variant="ghost" size="sm" onClick={clearExportError}>
-            Đóng
-          </Button>
-        </div>
-      )}
 
       <div className="grid gap-4 md:grid-cols-3">
         {formats.map((f) => {
@@ -113,22 +92,6 @@ export function DataExportTab({
           );
         })}
       </div>
-
-      <Card variant="soft">
-        <CardHeader>
-          <div className="flex items-center gap-2.5">
-            <Clock className="h-4 w-4 text-app-muted" />
-            <CardTitle className="text-sm">Phạm vi xuất dữ liệu</CardTitle>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-app-muted">
-            <Database className="h-3.5 w-3.5" />
-            <BarChart3 className="h-3.5 w-3.5" />
-          </div>
-        </CardHeader>
-        <CardDescription>
-          Hỗ trợ lọc theo toàn bộ thời gian, ngày, tháng hoặc năm.
-        </CardDescription>
-      </Card>
     </div>
   );
 }

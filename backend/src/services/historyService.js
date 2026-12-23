@@ -117,6 +117,9 @@ function matchesActivityType(row, activityType) {
   if (activityType === 'savings') {
     return row.entityType === 'savings' || row.entityType === 'savings_account' || row.entityType === 'savings_transfer';
   }
+  if (activityType === 'goal') {
+    return row.entityType === 'goal';
+  }
   return true;
 }
 

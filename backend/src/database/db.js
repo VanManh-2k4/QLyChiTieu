@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config/index.js';
+import { normalizeNameKey } from '../utils/nameNormalizer.js';
 
 let dbInstance = null;
 
@@ -143,11 +144,15 @@ export function initDb() {
     CREATE TABLE IF NOT EXISTS savings_accounts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       userId INTEGER NOT NULL,
+      walletId INTEGER,
       name TEXT NOT NULL,
-      balance REAL DEFAULT 0,
+      balance INTEGER DEFAULT 0 CHECK(balance >= 0),
+      idempotencyKey TEXT,
       isDeleted INTEGER DEFAULT 0,
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (userId) REFERENCES users(id)
+      updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (userId) REFERENCES users(id),
+      FOREIGN KEY (walletId) REFERENCES wallets(id)
     );
 
     CREATE INDEX IF NOT EXISTS idx_savings_user ON savings_accounts(userId);
@@ -161,6 +166,7 @@ export function initDb() {
       amount REAL NOT NULL CHECK(amount > 0),
       note TEXT,
       date DATETIME DEFAULT CURRENT_TIMESTAMP,
+      idempotencyKey TEXT,
       FOREIGN KEY (userId) REFERENCES users(id),
       FOREIGN KEY (walletId) REFERENCES wallets(id),
       FOREIGN KEY (savingsId) REFERENCES savings_accounts(id)
@@ -200,10 +206,13 @@ export function initDb() {
       userId INTEGER NOT NULL,
       walletId INTEGER NOT NULL,
       name TEXT NOT NULL,
+      description TEXT,
       targetAmount REAL NOT NULL CHECK(targetAmount > 0),
       currentAmount REAL DEFAULT 0 CHECK(currentAmount >= 0),
       targetDate DATETIME NOT NULL,
       status TEXT DEFAULT 'active' CHECK(status IN ('active','completed','overdue')),
+      isDeleted INTEGER DEFAULT 0,
+      idempotencyKey TEXT,
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (userId) REFERENCES users(id),
@@ -222,6 +231,7 @@ export function initDb() {
       type TEXT NOT NULL CHECK(type IN ('deposit','withdraw')),
       note TEXT,
       date DATETIME DEFAULT CURRENT_TIMESTAMP,
+      idempotencyKey TEXT,
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (goalId) REFERENCES saving_goals(id),
       FOREIGN KEY (userId) REFERENCES users(id),
@@ -375,12 +385,127 @@ function migrate(db) {
     db.exec(`UPDATE wallet_transfers SET updatedAt = COALESCE(createdAt, CURRENT_TIMESTAMP) WHERE updatedAt IS NULL;`);
   }
 
+  const saCols = db.prepare(`PRAGMA table_info(savings_accounts)`).all();
+  const hasSaCol = (name) => saCols.some((c) => c.name === name);
+  if (!hasSaCol('walletId')) {
+    db.exec(`ALTER TABLE savings_accounts ADD COLUMN walletId INTEGER REFERENCES wallets(id);`);
+  }
+  if (!hasSaCol('idempotencyKey')) {
+    db.exec(`ALTER TABLE savings_accounts ADD COLUMN idempotencyKey TEXT;`);
+  }
+  if (!hasSaCol('updatedAt')) {
+    db.exec(`ALTER TABLE savings_accounts ADD COLUMN updatedAt DATETIME;`);
+    db.exec(`UPDATE savings_accounts SET updatedAt = COALESCE(createdAt, CURRENT_TIMESTAMP) WHERE updatedAt IS NULL;`);
+  }
+
+  // Backfill linked walletId for existing savings accounts without mutating user balances
   db.exec(`
+    UPDATE savings_accounts
+    SET walletId = COALESCE(
+      (
+        SELECT st.walletId
+        FROM savings_transfers st
+        WHERE st.savingsId = savings_accounts.id
+          AND st.userId = savings_accounts.userId
+        ORDER BY st.date DESC, st.id DESC
+        LIMIT 1
+      ),
+      (
+        SELECT w.id
+        FROM wallets w
+        WHERE w.userId = savings_accounts.userId
+          AND w.isDeleted = 0
+        ORDER BY CASE WHEN COALESCE(w.status, 'active') = 'active' THEN 0 ELSE 1 END, w.id ASC
+        LIMIT 1
+      )
+    )
+    WHERE walletId IS NULL;
+  `);
+
+  const stCols = db.prepare(`PRAGMA table_info(savings_transfers)`).all();
+  const hasStCol = (name) => stCols.some((c) => c.name === name);
+  if (!hasStCol('idempotencyKey')) {
+    db.exec(`ALTER TABLE savings_transfers ADD COLUMN idempotencyKey TEXT;`);
+  }
+
+  const sgCols = db.prepare(`PRAGMA table_info(saving_goals)`).all();
+  const hasSgCol = (name) => sgCols.some((c) => c.name === name);
+  if (!hasSgCol('description')) {
+    db.exec(`ALTER TABLE saving_goals ADD COLUMN description TEXT;`);
+  }
+  if (!hasSgCol('isDeleted')) {
+    db.exec(`ALTER TABLE saving_goals ADD COLUMN isDeleted INTEGER DEFAULT 0;`);
+    db.exec(`UPDATE saving_goals SET isDeleted = 0 WHERE isDeleted IS NULL;`);
+  }
+  if (!hasSgCol('idempotencyKey')) {
+    db.exec(`ALTER TABLE saving_goals ADD COLUMN idempotencyKey TEXT;`);
+  }
+
+  const sgtCols = db.prepare(`PRAGMA table_info(saving_transactions)`).all();
+  const hasSgtCol = (name) => sgtCols.some((c) => c.name === name);
+  if (!hasSgtCol('idempotencyKey')) {
+    db.exec(`ALTER TABLE saving_transactions ADD COLUMN idempotencyKey TEXT;`);
+  }
+
+  // Normalized Vietnamese-aware name columns & safe partial unique indexes
+  const ensureNormalizedNameColumn = (tableName, activeWhere, indexName) => {
+    const cols = db.prepare(`PRAGMA table_info(${tableName})`).all();
+    if (!cols.some((c) => c.name === 'normalizedName')) {
+      db.exec(`ALTER TABLE ${tableName} ADD COLUMN normalizedName TEXT;`);
+    }
+    const missingRows = db
+      .prepare(`SELECT id, name FROM ${tableName} WHERE normalizedName IS NULL OR normalizedName = ''`)
+      .all();
+    if (missingRows.length > 0) {
+      const upd = db.prepare(`UPDATE ${tableName} SET normalizedName = ? WHERE id = ?`);
+      for (const row of missingRows) {
+        upd.run(normalizeNameKey(row.name), row.id);
+      }
+    }
+    // Only create unique index if no legacy duplicates exist (never breaks existing user DBs)
+    const dupRow = db
+      .prepare(
+        `SELECT userId, normalizedName, COUNT(*) AS cnt
+         FROM ${tableName}
+         WHERE ${activeWhere} AND normalizedName IS NOT NULL AND normalizedName != ''
+         GROUP BY userId, normalizedName
+         HAVING cnt > 1
+         LIMIT 1`
+      )
+      .get();
+    if (!dupRow) {
+      db.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS ${indexName}
+         ON ${tableName}(userId, normalizedName)
+         WHERE ${activeWhere} AND normalizedName IS NOT NULL;`
+      );
+    }
+  };
+
+  ensureNormalizedNameColumn('wallets', 'isDeleted = 0', 'idx_wallets_user_normname');
+  ensureNormalizedNameColumn('savings_accounts', 'isDeleted = 0', 'idx_savings_accounts_user_normname');
+  ensureNormalizedNameColumn('saving_goals', 'COALESCE(isDeleted, 0) = 0', 'idx_saving_goals_user_normname');
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_savings_accounts_wallet ON savings_accounts(walletId);
+    CREATE INDEX IF NOT EXISTS idx_saving_goals_wallet ON saving_goals(walletId);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_user_idempotency
       ON transactions(userId, idempotencyKey)
       WHERE idempotencyKey IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_transfers_user_idempotency
       ON wallet_transfers(userId, idempotencyKey)
+      WHERE idempotencyKey IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_savings_accounts_user_idempotency
+      ON savings_accounts(userId, idempotencyKey)
+      WHERE idempotencyKey IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_savings_transfers_user_idempotency
+      ON savings_transfers(userId, idempotencyKey)
+      WHERE idempotencyKey IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_saving_goals_user_idempotency
+      ON saving_goals(userId, idempotencyKey)
+      WHERE idempotencyKey IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_saving_transactions_user_idempotency
+      ON saving_transactions(userId, idempotencyKey)
       WHERE idempotencyKey IS NOT NULL;
   `);
 

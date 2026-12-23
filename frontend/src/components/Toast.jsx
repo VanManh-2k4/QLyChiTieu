@@ -1,5 +1,12 @@
-
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-react';
 import { cn } from '../utils/cn.js';
@@ -36,7 +43,9 @@ const TOAST_STYLES = {
   },
 };
 
-function ToastItem({ type = 'info', message, duration = 5000, onClose }) {
+const MAX_TOASTS = 5;
+
+function ToastItem({ type = 'info', message, duration = 4500, onClose }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -55,8 +64,8 @@ function ToastItem({ type = 'info', message, duration = 5000, onClose }) {
     <motion.div
       layout
       data-ds=""
-      role="status"
-      aria-live="polite"
+      role={type === 'error' ? 'alert' : 'status'}
+      aria-live={type === 'error' ? 'assertive' : 'polite'}
       initial={{ opacity: 0, x: 36, scale: 0.96 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
       exit={{ opacity: 0, x: 36, scale: 0.96 }}
@@ -74,7 +83,9 @@ function ToastItem({ type = 'info', message, duration = 5000, onClose }) {
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1 pt-1">
-        <p className="text-sm font-medium leading-snug text-app-text">{message}</p>
+        <p className="text-sm font-medium leading-snug text-app-text break-words">
+          {message}
+        </p>
       </div>
       <button
         type="button"
@@ -88,9 +99,9 @@ function ToastItem({ type = 'info', message, duration = 5000, onClose }) {
   );
 }
 
-export function Toast({ type = 'info', message, duration = 5000, onClose }) {
+export function Toast({ type = 'info', message, duration = 4500, onClose }) {
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm justify-end">
+    <div className="pointer-events-none fixed right-4 top-4 z-[90] flex w-[calc(100vw-2rem)] max-w-sm justify-end">
       <ToastItem type={type} message={message} duration={duration} onClose={onClose} />
     </div>
   );
@@ -100,7 +111,7 @@ export function ToastContainer({ toasts = [], removeToast }) {
   return (
     <div
       data-ds=""
-      className="pointer-events-none fixed right-4 top-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
+      className="pointer-events-none fixed right-4 top-4 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
     >
       <AnimatePresence initial={false}>
         {toasts.map((toast) => (
@@ -119,17 +130,34 @@ export function ToastContainer({ toasts = [], removeToast }) {
 
 let toastIdCounter = 0;
 
-export function useToast() {
+function useToastState() {
   const [toasts, setToasts] = useState([]);
+  const lastShownRef = useRef({ key: '', ts: 0 });
 
   const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
-  const showToast = useCallback((type, message, duration = 5000) => {
+  const showToast = useCallback((type, message, duration = 4500) => {
+    const cleanMessage = typeof message === 'string' ? message.trim() : String(message || '').trim();
+    if (!cleanMessage) return null;
+
+    const now = Date.now();
+    const dedupeKey = `${type}:${cleanMessage}`;
+    if (
+      lastShownRef.current.key === dedupeKey &&
+      now - lastShownRef.current.ts < 600
+    ) {
+      return null;
+    }
+    lastShownRef.current = { key: dedupeKey, ts: now };
+
     toastIdCounter += 1;
-    const id = `${Date.now()}-${toastIdCounter}`;
-    setToasts((prev) => [...prev, { id, type, message, duration }]);
+    const id = `${now}-${toastIdCounter}`;
+    setToasts((prev) => {
+      const next = [...prev, { id, type, message: cleanMessage, duration }];
+      return next.length > MAX_TOASTS ? next.slice(next.length - MAX_TOASTS) : next;
+    });
     return id;
   }, []);
 
@@ -153,13 +181,34 @@ export function useToast() {
     [showToast]
   );
 
-  return {
-    toasts,
-    showToast,
-    removeToast,
-    showSuccess,
-    showError,
-    showWarning,
-    showInfo,
-  };
+  return useMemo(
+    () => ({
+      toasts,
+      showToast,
+      removeToast,
+      showSuccess,
+      showError,
+      showWarning,
+      showInfo,
+    }),
+    [toasts, showToast, removeToast, showSuccess, showError, showWarning, showInfo]
+  );
+}
+
+const ToastContext = createContext(null);
+
+export function ToastProvider({ children }) {
+  const value = useToastState();
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <ToastContainer toasts={value.toasts} removeToast={value.removeToast} />
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  const ctx = useContext(ToastContext);
+  const local = useToastState();
+  return ctx || local;
 }

@@ -7,7 +7,7 @@ import { applyTheme, getStoredThemeId } from '../utils/theme.js';
 import { getTodayDateString } from '../utils/dateLimit.js';
 import useExport from '../hooks/useExport.js';
 import ExportModal from '../components/export/ExportModal.jsx';
-import { ToastContainer, useToast } from '../components/Toast.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { Card, PageHeader, Tabs } from '../components/ui/index.js';
 import { CategoriesTab } from '../components/menu-tools/CategoriesTab.jsx';
 import { ThemeTab } from '../components/menu-tools/ThemeTab.jsx';
@@ -23,17 +23,15 @@ const MENU_TABS = [
 
 export function MenuTools() {
   const { confirm, confirmModal } = useConfirm();
-  const { toasts, showSuccess, showError, removeToast } = useToast();
+  const { showSuccess, showError } = useToast();
   const {
     isExporting,
-    error: exportError,
     exportCsv,
     exportExcel,
     exportBackup,
-    clearError: clearExportError,
   } = useExport({
     onSuccess: (format, filename) => {
-      showSuccess(`Đã xuất ${format} thành công${filename ? `: ${filename}` : ''}`);
+      showSuccess(`Đã xuất ${format} thành công${filename ? `: ${filename}` : ''}!`);
     },
     onError: (format, errorMessage) => {
       showError(`Không thể xuất ${format}: ${errorMessage}`);
@@ -47,7 +45,6 @@ export function MenuTools() {
   const [editingCategoryId, setEditingCategoryId] = useState('');
   const [editingCategoryName, setEditingCategoryName] = useState('');
   const [editingCategoryType, setEditingCategoryType] = useState('expense');
-  const [categoryError, setCategoryError] = useState('');
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState(() => getStoredThemeId());
 
@@ -80,11 +77,9 @@ export function MenuTools() {
     limit: 10,
   });
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState('');
   const [chartYear, setChartYear] = useState(() => now.getFullYear());
   const [chartSeries, setChartSeries] = useState([]);
   const [chartLoading, setChartLoading] = useState(false);
-  const [chartError, setChartError] = useState('');
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportInitialFormat, setExportInitialFormat] = useState('csv');
@@ -97,12 +92,11 @@ export function MenuTools() {
 
   const loadCategories = async () => {
     setCategoryLoading(true);
-    setCategoryError('');
     try {
       const { data } = await api.get('/categories');
       setCategories(data || []);
     } catch (error) {
-      setCategoryError(error.response?.data?.message || 'Không tải được danh mục');
+      showError(error.response?.data?.message || 'Không tải được danh mục');
     } finally {
       setCategoryLoading(false);
     }
@@ -146,7 +140,6 @@ export function MenuTools() {
     nextSavingsPage = historySavingsPage
   ) => {
     setHistoryLoading(true);
-    setHistoryError('');
     try {
       const params = buildHistoryParams(
         nextTimelinePage,
@@ -179,7 +172,7 @@ export function MenuTools() {
         setHistorySavingsPage(data.savingsTransfers.page || nextSavingsPage);
       }
     } catch (error) {
-      setHistoryError(error.response?.data?.message || 'Không tải được lịch sử');
+      showError(error.response?.data?.message || 'Không tải được lịch sử');
     } finally {
       setHistoryLoading(false);
     }
@@ -196,7 +189,6 @@ export function MenuTools() {
 
   const loadChartSeries = async (yearValue) => {
     setChartLoading(true);
-    setChartError('');
     try {
       const params = {
         mode: 'year',
@@ -232,7 +224,7 @@ export function MenuTools() {
       });
       setChartSeries(full);
     } catch (error) {
-      setChartError(error.response?.data?.message || 'Không tải được biểu đồ thu chi');
+      showError(error.response?.data?.message || 'Không tải được biểu đồ thu chi');
       setChartSeries([]);
     } finally {
       setChartLoading(false);
@@ -311,15 +303,15 @@ export function MenuTools() {
 
   const handleAddCategory = async (event) => {
     event.preventDefault();
-    setCategoryError('');
     const name = newCategoryName.trim();
     if (!name) return;
     try {
       await api.post('/categories', { name, type: newCategoryType });
       setNewCategoryName('');
+      showSuccess(`Đã thêm danh mục "${name}" thành công!`);
       await loadCategories();
     } catch (error) {
-      setCategoryError(error.response?.data?.message || 'Không thể thêm danh mục');
+      showError(error.response?.data?.message || 'Không thể thêm danh mục');
     }
   };
 
@@ -331,7 +323,6 @@ export function MenuTools() {
       variant: 'danger',
     });
     if (!ok) return;
-    setCategoryError('');
     try {
       await api.delete(`/categories/${id}`);
       if (editingCategoryId === id) {
@@ -339,9 +330,10 @@ export function MenuTools() {
         setEditingCategoryName('');
         setEditingCategoryType('expense');
       }
+      showSuccess('Đã xóa danh mục thành công!');
       await loadCategories();
     } catch (error) {
-      setCategoryError(error.response?.data?.message || 'Không thể xóa danh mục');
+      showError(error.response?.data?.message || 'Không thể xóa danh mục');
     }
   };
 
@@ -353,10 +345,9 @@ export function MenuTools() {
 
   const handleSaveCategoryEdit = async (event) => {
     event.preventDefault();
-    setCategoryError('');
     const name = editingCategoryName.trim();
     if (!name || !editingCategoryId) {
-      setCategoryError('Tên danh mục không được để trống');
+      showError('Tên danh mục không được để trống');
       return;
     }
     const ok = await confirm({
@@ -374,15 +365,17 @@ export function MenuTools() {
       setEditingCategoryId('');
       setEditingCategoryName('');
       setEditingCategoryType('expense');
+      showSuccess(`Đã cập nhật danh mục "${name}" thành công!`);
       await loadCategories();
     } catch (error) {
-      setCategoryError(error.response?.data?.message || 'Không thể cập nhật danh mục');
+      showError(error.response?.data?.message || 'Không thể cập nhật danh mục');
     }
   };
 
   const handleThemeSelect = (themeId) => {
     setSelectedTheme(themeId);
     applyTheme(themeId);
+    showSuccess('Đã thay đổi giao diện thành công!', 3000);
   };
 
   const handleOpenExportModal = (format = 'csv') => {
@@ -408,7 +401,6 @@ export function MenuTools() {
           <CategoriesTab
             categories={categories}
             categoryLoading={categoryLoading}
-            categoryError={categoryError}
             newCategoryName={newCategoryName}
             setNewCategoryName={setNewCategoryName}
             newCategoryType={newCategoryType}
@@ -432,7 +424,6 @@ export function MenuTools() {
 
         {activeTab === 'history' && (
           <HistoryTab
-            historyError={historyError}
             scopeLabel={scopeLabel}
             historyMode={historyMode}
             setHistoryMode={setHistoryMode}
@@ -464,14 +455,11 @@ export function MenuTools() {
             chartTotals={chartTotals}
             chartSeries={chartSeries}
             chartLoading={chartLoading}
-            chartError={chartError}
           />
         )}
 
         {activeTab === 'data' && (
           <DataExportTab
-            exportError={exportError}
-            clearExportError={clearExportError}
             isExporting={isExporting}
             onOpenExportModal={handleOpenExportModal}
           />
@@ -489,12 +477,9 @@ export function MenuTools() {
         onExportBackup={handleExportBackup}
         filters={exportFilters}
         onFilterChange={setExportFilters}
-        error={exportError}
         hasData
         initialFormat={exportInitialFormat}
       />
-
-      <ToastContainer toasts={toasts} removeToast={removeToast} />
     </div>
   );
 }

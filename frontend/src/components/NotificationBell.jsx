@@ -246,9 +246,6 @@ export function NotificationBell() {
                   <p className="text-sm font-medium text-app-text">
                     Không có thông báo mới
                   </p>
-                  <p className="mt-0.5 text-xs text-app-muted">
-                    Các cảnh báo ngân sách và mục tiêu sẽ xuất hiện ở đây.
-                  </p>
                 </div>
               ) : (
                 <div className="divide-y divide-app-border">

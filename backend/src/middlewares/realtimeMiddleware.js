@@ -29,7 +29,7 @@ const DOMAIN_MAP = [
   },
   {
     prefix: '/api/savings',
-    domains: ['savings', 'wallets', 'dashboard', 'history', 'reports'],
+    domains: ['savings', 'wallets', 'dashboard', 'history', 'reports', 'goals'],
   },
   {
     prefix: '/api/goals',

@@ -37,7 +37,7 @@ const apiLimiter = rateLimit({
   max: 500,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: 'Too many requests, please try again later' },
+  message: { message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau' },
 });
 
 app.get('/api/health', (req, res) => {

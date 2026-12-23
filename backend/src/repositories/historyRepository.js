@@ -37,6 +37,7 @@ export function listActivities(userId, { dateFrom, dateTo } = {}) {
     FROM activity_logs
     WHERE userId = ?
       AND entityType NOT IN ('transaction', 'savings_transfer')
+      AND NOT (entityType = 'goal' AND actionType IN ('goal_deposit', 'goal_withdraw'))
   `;
   const params = [userId];
   if (dateFrom) {
@@ -121,11 +122,11 @@ export function listGoalTransactionsAsHistory(userId, { dateFrom, dateTo } = {})
       'goal' AS entityType,
       gt.id AS entityId,
       CASE WHEN gt.type = 'deposit' THEN 'Thêm tiền vào mục tiêu tiết kiệm' ELSE 'Rút tiền từ mục tiêu tiết kiệm' END AS title,
-      ('Mục tiêu: ' || g.name || ' | Ví: ' || w.name || COALESCE(' | Ghi chú: ' || gt.note, '')) AS details,
+      ('Mục tiêu: ' || g.name || CASE WHEN COALESCE(g.isDeleted, 0) = 1 THEN ' (Đã xóa)' ELSE '' END || ' | Ví: ' || COALESCE(w.name, 'Không xác định') || COALESCE(' | Ghi chú: ' || gt.note, '')) AS details,
       gt.amount AS amount
     FROM saving_transactions gt
     JOIN saving_goals g ON g.id = gt.goalId
-    JOIN wallets w ON w.id = gt.walletId
+    LEFT JOIN wallets w ON w.id = gt.walletId
     WHERE gt.userId = ?
   `;
   const params = [userId];

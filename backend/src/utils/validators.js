@@ -127,21 +127,62 @@ export const walletTransferQuerySchema = Joi.object({
 
 export const savingsAccountCreateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(100).required(),
+  walletId: Joi.number().integer().positive().required().messages({
+    'any.required': 'Vui lòng chọn ví liên kết cho quỹ tiết kiệm',
+    'number.base': 'Ví liên kết không hợp lệ',
+  }),
   balance: Joi.number().integer().min(0).default(0),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
 });
 
 export const savingsAccountUpdateSchema = Joi.object({
-  name: Joi.string().trim().min(1).max(100),
-  balance: Joi.number().integer().min(0),
-}).min(1);
+  name: Joi.string().trim().min(1).max(100).required(),
+  balance: Joi.any().forbidden().messages({
+    'any.unknown': 'Không được phép chỉnh sửa trực tiếp số dư quỹ tiết kiệm. Vui lòng dùng chức năng Nạp tiền hoặc Rút tiền.',
+  }),
+  walletId: Joi.any().forbidden().messages({
+    'any.unknown': 'Không được phép thay đổi ví liên kết của quỹ tiết kiệm sau khi đã tạo.',
+  }),
+});
 
 export const savingsTransferSchema = Joi.object({
-  walletId: Joi.number().integer().positive().required(),
+  walletId: Joi.number().integer().positive().optional(),
   savingsId: Joi.number().integer().positive().required(),
   direction: Joi.string().valid('deposit', 'withdraw').required(),
   amount: Joi.number().integer().positive().required(),
-  note: Joi.string().allow('', null).max(500),
+  note: Joi.string().trim().allow('', null).max(500),
   date: Joi.date().iso(),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
+});
+
+export const savingsAccountTransferSchema = Joi.object({
+  walletId: Joi.number().integer().positive().optional(),
+  amount: Joi.number().integer().positive().required(),
+  note: Joi.string().trim().allow('', null).max(500),
+  date: Joi.date().iso(),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
+});
+
+export const savingsTransferQuerySchema = Joi.object({
+  savingsId: Joi.alternatives().try(
+    Joi.number().integer().positive(),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ),
+  walletId: Joi.alternatives().try(
+    Joi.number().integer().positive(),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ),
+  direction: Joi.string().valid('deposit', 'withdraw'),
+  dateFrom: Joi.string().isoDate(),
+  dateTo: Joi.string().isoDate(),
+  page: Joi.alternatives().try(
+    Joi.number().integer().min(1),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ).default(1),
+  limit: Joi.alternatives().try(
+    Joi.number().integer().min(1).max(100),
+    Joi.string().pattern(/^\d+$/).custom((value) => parseInt(value, 10))
+  ).default(20),
 });
 
 export const transactionCreateSchema = Joi.object({
@@ -372,21 +413,40 @@ export const reportSavingsSchema = Joi.object({
 });
 
 export const goalCreateSchema = Joi.object({
-  walletId: Joi.number().integer().positive().required(),
+  walletId: Joi.number().integer().positive().required().messages({
+    'any.required': 'Vui lòng chọn ví liên kết cho mục tiêu tiết kiệm',
+    'number.base': 'Ví liên kết không hợp lệ',
+  }),
   name: Joi.string().trim().min(1).max(100).required(),
+  description: Joi.string().trim().allow('', null).max(500).default(''),
   targetAmount: Joi.number().integer().positive().required(),
+  initialAmount: Joi.number().integer().min(0).default(0),
   targetDate: Joi.date().iso().required(),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
 });
 
 export const goalUpdateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(100),
+  description: Joi.string().trim().allow('', null).max(500),
   targetAmount: Joi.number().integer().positive(),
   targetDate: Joi.date().iso(),
   walletId: Joi.number().integer().positive(),
-  status: Joi.string().valid('active', 'completed', 'overdue'),
+  confirmWalletTransfer: Joi.boolean().default(false),
+  currentAmount: Joi.any().forbidden().messages({
+    'any.unknown': 'Không được phép chỉnh sửa trực tiếp số tiền đã tiết kiệm. Vui lòng dùng Nạp tiền hoặc Rút tiền.',
+  }),
+  initialAmount: Joi.any().forbidden().messages({
+    'any.unknown': 'Không được phép chỉnh sửa số tiền ban đầu của mục tiêu.',
+  }),
+  status: Joi.any().forbidden().messages({
+    'any.unknown': 'Trạng thái mục tiêu được hệ thống tự động cập nhật.',
+  }),
 }).min(1);
 
 export const goalTransactionSchema = Joi.object({
+  walletId: Joi.number().integer().positive().optional(),
   amount: Joi.number().integer().positive().required(),
-  note: Joi.string().allow('', null).max(500),
+  note: Joi.string().trim().allow('', null).max(500),
+  date: Joi.date().iso(),
+  idempotencyKey: Joi.string().trim().max(128).allow('', null),
 });

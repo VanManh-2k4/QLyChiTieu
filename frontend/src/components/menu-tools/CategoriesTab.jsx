@@ -11,7 +11,6 @@ import {
 export function CategoriesTab({
   categories,
   categoryLoading,
-  categoryError,
   newCategoryName,
   setNewCategoryName,
   newCategoryType,
@@ -29,19 +28,6 @@ export function CategoriesTab({
 }) {
   return (
     <div className="space-y-5">
-      {categoryError && (
-        <div
-          className="rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            backgroundColor: 'var(--app-warning-soft)',
-            borderColor: 'var(--app-warning-border)',
-            color: 'var(--app-warning-text)',
-          }}
-        >
-          {categoryError}
-        </div>
-      )}
-
       <form
         onSubmit={handleAddCategory}
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_auto] lg:items-end"

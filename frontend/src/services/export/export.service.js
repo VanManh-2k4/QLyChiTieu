@@ -49,11 +49,11 @@ export async function fetchExportData(params) {
       mode: params.mode,
       activityType: 'all',
       page: 1,
-      limit: 10000,
+      limit: 200,
       txPage: 1,
-      txLimit: 10000,
+      txLimit: 100,
       savingsPage: 1,
-      savingsLimit: 10000,
+      savingsLimit: 50,
       ...(params.day && { day: params.day }),
       ...(params.month && { month: Number(params.month) }),
       ...(params.year && { year: Number(params.year) }),
@@ -97,7 +97,7 @@ export async function fetchExportData(params) {
 async function fetchAllTransactions(params) {
   const all = [];
   let page = 1;
-  const limit = 200;
+  const limit = 100;
   const MAX_PAGES = 100;
   let consecutiveEmptyPages = 0;
   const MAX_EMPTY_PAGES = 3;

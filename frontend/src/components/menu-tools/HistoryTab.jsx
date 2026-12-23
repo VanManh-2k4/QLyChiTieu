@@ -104,7 +104,6 @@ function formatAmount(value) {
 }
 
 export function HistoryTab({
-  historyError,
   scopeLabel,
   historyMode,
   setHistoryMode,
@@ -136,32 +135,14 @@ export function HistoryTab({
   chartTotals,
   chartSeries,
   chartLoading,
-  chartError,
 }) {
   return (
     <div className="space-y-6">
-      {historyError && (
-        <div
-          className="rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            backgroundColor: 'var(--app-warning-soft)',
-            borderColor: 'var(--app-warning-border)',
-            color: 'var(--app-warning-text)',
-          }}
-        >
-          {historyError}
-        </div>
-      )}
-
       <div className="flex flex-col gap-3 border-b border-app-border pb-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-eyebrow uppercase text-app-primary">Đối soát dữ liệu</p>
-          <h2 className="mt-1 text-section-title text-app-text">
+          <h2 className="text-section-title text-app-text">
             Lịch sử & phân tích dòng tiền
           </h2>
-          <p className="mt-1 text-sm text-app-muted">
-            Theo dõi, đối chiếu và truy vết toàn bộ giao dịch, ngân sách và hoạt động hệ thống.
-          </p>
         </div>
         <Badge variant="primary" dot>
           Phạm vi: {scopeLabel}
@@ -312,7 +293,6 @@ export function HistoryTab({
               label="Số giao dịch"
               icon={ReceiptText}
               value={Number(historyAnalytics.transactionCount).toLocaleString('vi-VN')}
-              footer="Trong phạm vi đã chọn"
             />
           </StaggerItem>
         </StaggerContainer>
@@ -333,9 +313,6 @@ export function HistoryTab({
             </div>
             <div>
               <h3 className="text-section-title text-app-text">Cơ cấu thu / chi</h3>
-              <p className="text-xs text-app-muted">
-                Tỷ trọng dòng tiền và top danh mục đóng góp
-              </p>
             </div>
           </div>
 
@@ -468,9 +445,6 @@ export function HistoryTab({
             </div>
             <div>
               <h3 className="text-section-title text-app-text">Sơ đồ thu chi theo năm</h3>
-              <p className="text-xs text-app-muted">
-                Biến động dòng tiền theo 12 tháng của năm được chọn
-              </p>
             </div>
           </div>
           <div className="w-28">
@@ -525,11 +499,6 @@ export function HistoryTab({
         </div>
 
         <div className="p-5 sm:p-6">
-          {chartError && (
-            <p className="mb-3 text-xs font-medium" style={{ color: 'var(--app-warning-text)' }}>
-              {chartError}
-            </p>
-          )}
           {chartLoading ? (
             <div className="flex items-center justify-center py-12">
               <LoadingSpinner label="Đang tải biểu đồ..." />
@@ -606,9 +575,6 @@ export function HistoryTab({
             </div>
             <div>
               <h3 className="text-section-title text-app-text">Dòng tiền tiết kiệm</h3>
-              <p className="text-xs text-app-muted">
-                Nạp và rút giữa ví với quỹ tiết kiệm trong phạm vi đã chọn
-              </p>
             </div>
           </div>
           <div className="grid divide-y divide-app-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -652,9 +618,6 @@ export function HistoryTab({
             <ReceiptText className="h-5 w-5 text-app-savings" />
             <div>
               <h3 className="text-section-title text-app-text">Sổ giao dịch thu / chi</h3>
-              <p className="text-xs text-app-muted">
-                Danh sách chi tiết các bút toán trong phạm vi đã chọn
-              </p>
             </div>
           </div>
           <Badge variant="neutral" className="ds-tabular">
@@ -746,9 +709,6 @@ export function HistoryTab({
             <ArrowLeftRight className="h-5 w-5 text-app-primary" />
             <div>
               <h3 className="text-section-title text-app-text">Sổ chuyển tiết kiệm</h3>
-              <p className="text-xs text-app-muted">
-                Lịch sử nạp / rút giữa ví và quỹ tiết kiệm
-              </p>
             </div>
           </div>
           <Badge variant="neutral" className="ds-tabular">
@@ -785,7 +745,16 @@ export function HistoryTab({
                     </Badge>
                   </TableCell>
                   <TableCell className="font-medium text-app-text">{st.walletName}</TableCell>
-                  <TableCell>{st.savingsName}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5">
+                      <span>{st.savingsName}</span>
+                      {Number(st.savingsIsDeleted) === 1 && (
+                        <Badge variant="neutral" size="sm">
+                          Đã xóa
+                        </Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell align="right" numeric>
                     {formatVND(st.amount)}
                   </TableCell>
@@ -834,9 +803,6 @@ export function HistoryTab({
             <Clock className="h-5 w-5 text-app-primary" />
             <div>
               <h3 className="text-section-title text-app-text">Nhật ký hoạt động</h3>
-              <p className="text-xs text-app-muted">
-                Mọi thao tác hệ thống được ghi lại theo thứ tự thời gian
-              </p>
             </div>
           </div>
           <Badge variant="neutral" className="ds-tabular">

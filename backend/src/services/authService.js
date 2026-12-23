@@ -47,7 +47,7 @@ export function register({ name, email, password }) {
 export function getMe(userId) {
   const user = userRepository.findById(userId);
   if (!user || user.isDeleted) {
-    const err = new Error('User not found');
+    const err = new Error('Không tìm thấy tài khoản');
     err.status = 404;
     throw err;
   }
@@ -57,7 +57,7 @@ export function getMe(userId) {
 export function updateProfile(userId, { name, email, avatar }) {
   const user = userRepository.findById(userId);
   if (!user || user.isDeleted) {
-    const err = new Error('User not found');
+    const err = new Error('Không tìm thấy tài khoản');
     err.status = 404;
     throw err;
   }
@@ -83,7 +83,7 @@ export function updateProfile(userId, { name, email, avatar }) {
 export function changePassword(userId, { currentPassword, newPassword }) {
   const user = userRepository.findById(userId);
   if (!user || user.isDeleted) {
-    const err = new Error('User not found');
+    const err = new Error('Không tìm thấy tài khoản');
     err.status = 404;
     throw err;
   }
@@ -151,7 +151,7 @@ export function resetPassword({ token, newPassword }) {
   const tokenHash = sha256Hex(String(token).trim());
   const row = passwordResetRepository.findValidByTokenHash(tokenHash);
   if (!row) {
-    const err = new Error('Invalid or expired reset token');
+    const err = new Error('Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
     err.status = 400;
     throw err;
   }
@@ -165,7 +165,7 @@ export function resetPassword({ token, newPassword }) {
 export function twoFactorSetup(userId) {
   const user = userRepository.findById(userId);
   if (!user || user.isDeleted) {
-    const err = new Error('Unauthorized');
+    const err = new Error('Bạn chưa đăng nhập hoặc không có quyền truy cập');
     err.status = 401;
     throw err;
   }
@@ -189,12 +189,12 @@ export function twoFactorSetup(userId) {
 export function twoFactorEnable(userId, { code }) {
   const user = userRepository.findById(userId);
   if (!user || user.isDeleted) {
-    const err = new Error('Unauthorized');
+    const err = new Error('Bạn chưa đăng nhập hoặc không có quyền truy cập');
     err.status = 401;
     throw err;
   }
   if (!user.twoFactorTempSecretEnc || !user.twoFactorTempExpiresAt) {
-    const err = new Error('2FA setup not initiated');
+    const err = new Error('Chưa khởi tạo thiết lập xác thực 2 bước (2FA)');
     err.status = 400;
     throw err;
   }
@@ -203,7 +203,7 @@ export function twoFactorEnable(userId, { code }) {
       twoFactorTempSecretEnc: null,
       twoFactorTempExpiresAt: null,
     });
-    const err = new Error('2FA setup expired. Please setup again');
+    const err = new Error('Phiên thiết lập 2FA đã hết hạn. Vui lòng thiết lập lại');
     err.status = 400;
     throw err;
   }
@@ -237,7 +237,7 @@ export function twoFactorEnable(userId, { code }) {
 export function twoFactorDisable(userId, { password, code, backupCode }) {
   const user = userRepository.findById(userId);
   if (!user || user.isDeleted) {
-    const err = new Error('Unauthorized');
+    const err = new Error('Bạn chưa đăng nhập hoặc không có quyền truy cập');
     err.status = 401;
     throw err;
   }
@@ -273,12 +273,12 @@ export function twoFactorLoginVerify({ twoFactorToken, code, backupCode }) {
   const decoded = verifyPurposeToken(twoFactorToken, '2fa');
   const user = userRepository.findById(decoded.sub);
   if (!user || user.isDeleted) {
-    const err = new Error('Unauthorized');
+    const err = new Error('Bạn chưa đăng nhập hoặc không có quyền truy cập');
     err.status = 401;
     throw err;
   }
   if (!user.twoFactorEnabled) {
-    const err = new Error('2FA not enabled');
+    const err = new Error('Tài khoản chưa bật xác thực 2 bước (2FA)');
     err.status = 400;
     throw err;
   }
@@ -300,6 +300,7 @@ function sanitize(u) {
     name: u.name,
     email: u.email,
     role: u.role,
+    avatar: u.avatar || null,
     createdAt: u.createdAt,
   };
 }
@@ -342,7 +343,7 @@ function generateBackupCodes(n) {
 function verifyPurposeToken(token, purpose) {
   const decoded = verifyToken(token);
   if (!decoded || decoded.purpose !== purpose) {
-    const err = new Error('Invalid or expired token');
+    const err = new Error('Phiên xác thực không hợp lệ hoặc đã hết hạn');
     err.status = 401;
     throw err;
   }

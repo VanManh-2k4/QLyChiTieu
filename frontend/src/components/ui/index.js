@@ -5,6 +5,7 @@ export { Select } from './Select.jsx';
 export { Dropdown, DropdownItem, DropdownDivider } from './Dropdown.jsx';
 export { Modal } from './Modal.jsx';
 export { Tooltip, ChartTooltip } from './Tooltip.jsx';
+export { GlobalOverflowTooltip } from './GlobalOverflowTooltip.jsx';
 export { Badge } from './Badge.jsx';
 export {
   Table,

@@ -16,6 +16,7 @@ import {
 } from '../utils/notification.js';
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
+import { useToast } from '../components/Toast.jsx';
 import {
   Badge,
   Button,
@@ -37,6 +38,7 @@ const FILTER_TABS = [
 
 export function Notifications() {
   const { confirm, confirmModal } = useConfirm();
+  const { showSuccess, showError } = useToast();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
@@ -94,8 +96,10 @@ export function Notifications() {
     try {
       await notificationService.markAllAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: 1 })));
+      showSuccess('Đã đánh dấu tất cả thông báo là đã đọc!');
     } catch (error) {
       console.error('Error marking all notifications as read:', error);
+      showError('Không thể đánh dấu tất cả thông báo là đã đọc');
     }
   };
 
@@ -103,8 +107,10 @@ export function Notifications() {
     try {
       await notificationService.deleteNotification(id);
       setNotifications((prev) => prev.filter((n) => n.id !== id));
+      showSuccess('Đã xóa thông báo thành công!');
     } catch (error) {
       console.error('Error deleting notification:', error);
+      showError('Không thể xóa thông báo');
     }
   };
 
@@ -119,8 +125,10 @@ export function Notifications() {
     try {
       await notificationService.deleteAll();
       setNotifications([]);
+      showSuccess('Đã xóa tất cả thông báo thành công!');
     } catch (error) {
       console.error('Error deleting all notifications:', error);
+      showError('Không thể xóa tất cả thông báo');
     }
   };
 
@@ -194,11 +202,6 @@ export function Notifications() {
         <EmptyState
           icon={Bell}
           title="Không có thông báo"
-          description={
-            filter === 'unread'
-              ? 'Bạn đã đọc tất cả thông báo.'
-              : 'Chưa có thông báo nào trong mục này.'
-          }
         />
       ) : (
         <div className="space-y-3">

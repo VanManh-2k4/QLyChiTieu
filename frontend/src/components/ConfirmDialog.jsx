@@ -26,21 +26,21 @@ export function ConfirmDialog({
           className="flex items-start gap-3 rounded-xl border p-3.5"
           style={{
             backgroundColor:
-              variant === 'danger' ? 'var(--app-warning-soft)' : 'var(--app-primary-soft)',
+              variant === 'danger' ? 'var(--app-danger-soft)' : 'var(--app-primary-soft)',
             borderColor:
-              variant === 'danger' ? 'var(--app-warning-border)' : 'var(--app-primary-border)',
+              variant === 'danger' ? 'var(--app-danger-border)' : 'var(--app-primary-border)',
           }}
         >
           <AlertTriangle
             className="mt-0.5 h-5 w-5 shrink-0"
             style={{
-              color: variant === 'danger' ? 'var(--app-warning)' : 'var(--app-primary)',
+              color: variant === 'danger' ? 'var(--app-danger)' : 'var(--app-primary)',
             }}
           />
           <p
             className="text-sm font-medium leading-relaxed"
             style={{
-              color: variant === 'danger' ? 'var(--app-warning-text)' : 'var(--app-text)',
+              color: variant === 'danger' ? 'var(--app-danger-text)' : 'var(--app-text)',
             }}
           >
             {message}

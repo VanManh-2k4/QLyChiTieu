@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Camera, Eye, EyeOff, Lock, Mail, Save, Upload, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
+import { useToast } from '../components/Toast.jsx';
 import api from '../services/api.js';
 import {
   Button,
@@ -44,12 +45,11 @@ function getAvatarGradient(name) {
 
 export function Profile() {
   const { user, setUser } = useAuth();
+  const { showSuccess, showError } = useToast();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [activeTab, setActiveTab] = useState('profile');
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -88,8 +88,6 @@ export function Profile() {
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError('');
-    setSuccess('');
 
     try {
       const { data } = await api.put('/auth/profile', {
@@ -99,13 +97,12 @@ export function Profile() {
       });
       if (data && data.user) {
         setUser(data.user);
-        setSuccess('Cập nhật hồ sơ thành công!');
-        setTimeout(() => setSuccess(''), 3000);
+        showSuccess('Đã cập nhật hồ sơ thành công!');
       } else {
         throw new Error('Invalid response format');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Không thể cập nhật hồ sơ');
+      showError(err.response?.data?.message || err.message || 'Không thể cập nhật hồ sơ');
     } finally {
       setLoading(false);
     }
@@ -113,16 +110,14 @@ export function Profile() {
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-    setError('');
-    setSuccess('');
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setError('Mật khẩu xác nhận không khớp');
+      showError('Mật khẩu xác nhận không khớp');
       return;
     }
 
     if (passwordForm.newPassword.length < 6) {
-      setError('Mật khẩu mới phải có ít nhất 6 ký tự');
+      showError('Mật khẩu mới phải có ít nhất 6 ký tự');
       return;
     }
 
@@ -137,10 +132,9 @@ export function Profile() {
         newPassword: '',
         confirmPassword: '',
       });
-      setSuccess('Đổi mật khẩu thành công!');
-      setTimeout(() => setSuccess(''), 3000);
+      showSuccess('Đã đổi mật khẩu thành công!');
     } catch (err) {
-      setError(
+      showError(
         err.response?.data?.message ||
           err.response?.data?.error ||
           err.message ||
@@ -156,17 +150,16 @@ export function Profile() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setError('Vui lòng chọn file ảnh');
+      showError('Vui lòng chọn file ảnh');
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setError('Kích thước file không được vượt quá 5MB');
+      showError('Kích thước file không được vượt quá 5MB');
       return;
     }
 
     setUploading(true);
-    setError('');
 
     try {
       const reader = new FileReader();
@@ -179,24 +172,23 @@ export function Profile() {
           if (data && data.user) {
             setUser(data.user);
             setProfileForm((prev) => ({ ...prev, avatar: base64String }));
-            setSuccess('Cập nhật avatar thành công!');
-            setTimeout(() => setSuccess(''), 3000);
+            showSuccess('Đã cập nhật ảnh đại diện thành công!');
           }
         } catch (err) {
-          setError(err.response?.data?.message || err.message || 'Không thể cập nhật avatar');
+          showError(err.response?.data?.message || err.message || 'Không thể cập nhật avatar');
         } finally {
           setUploading(false);
         }
       };
 
       reader.onerror = () => {
-        setError('Không thể đọc file ảnh');
+        showError('Không thể đọc file ảnh');
         setUploading(false);
       };
 
       reader.readAsDataURL(file);
     } catch {
-      setError('Không thể xử lý file ảnh');
+      showError('Không thể xử lý file ảnh');
       setUploading(false);
     }
   };
@@ -290,40 +282,12 @@ export function Profile() {
               items={PROFILE_TABS}
               value={activeTab}
               onChange={(tab) => {
-                setError('');
-                setSuccess('');
                 setActiveTab(tab);
               }}
               variant="underline"
               layoutId="profile-tabs"
             />
           </div>
-
-          {error && (
-            <div
-              className="mb-4 rounded-xl border px-4 py-3 text-sm font-medium"
-              style={{
-                backgroundColor: 'var(--app-danger-soft)',
-                borderColor: 'var(--app-danger-border)',
-                color: 'var(--app-danger-text)',
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          {success && (
-            <div
-              className="mb-4 rounded-xl border px-4 py-3 text-sm font-medium"
-              style={{
-                backgroundColor: 'var(--app-success-soft)',
-                borderColor: 'var(--app-success-border)',
-                color: 'var(--app-success-text)',
-              }}
-            >
-              {success}
-            </div>
-          )}
 
           {activeTab === 'profile' ? (
             <form onSubmit={handleProfileSubmit} className="space-y-5">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -13,14 +14,19 @@ import {
   Plus,
   RotateCcw,
   Smartphone,
+  Trash2,
   TrendingUp,
   Wallet,
   Wallet2,
+  X,
 } from 'lucide-react';
 import api from '../services/api.js';
 import {
+  DUPLICATE_NAME_MESSAGE,
+  cleanEntityName,
   formatNumberInput,
   formatVND,
+  normalizeNameKey,
   nowLocalDateTime,
   unformatNumberInput,
 } from '../utils/format.js';
@@ -31,6 +37,8 @@ import {
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { usePointerGlow } from '../hooks/usePointerGlow.js';
 import { useRealtime } from '../hooks/useRealtime.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { MOTION_EASE } from '../components/ui/Motion.jsx';
 import {
   Badge,
   Button,
@@ -159,11 +167,13 @@ const initialTransferForm = {
 function WalletCard({
   wallet,
   index,
+  transferRole = null,
   onDetail,
   onTransfer,
   onEdit,
   onDeactivate,
   onRestore,
+  onDelete,
 }) {
   const { ref, pointerProps } = usePointerGlow({ tilt: true, maxTilt: 3.2 });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -193,8 +203,14 @@ function WalletCard({
     <div
       ref={ref}
       {...pointerProps}
-      className={`ds-cursor-tilt group relative flex h-full flex-col justify-between rounded-2xl p-6 text-white shadow-ds-lg transition-shadow duration-300 hover:shadow-xl ${
+      className={`ds-cursor-tilt group relative flex h-full flex-col justify-between rounded-2xl p-6 text-white shadow-ds-lg transition-all duration-300 hover:shadow-xl ${
         isInactive ? 'opacity-90' : ''
+      } ${
+        transferRole === 'source'
+          ? 'ring-2 ring-white/85 ring-offset-2 ring-offset-transparent'
+          : transferRole === 'dest'
+            ? 'ring-2 ring-emerald-300/80 ring-offset-2 ring-offset-transparent'
+            : ''
       }`}
       style={{
         backgroundImage: getWalletGradient(wallet.color, index, isInactive),
@@ -237,6 +253,24 @@ function WalletCard({
                 Đã ngừng sử dụng
               </Badge>
             )}
+            {transferRole === 'source' && (
+              <Badge
+                size="sm"
+                dot
+                className="border-white/40 bg-white/25 text-white backdrop-blur-sm"
+              >
+                Ví nguồn
+              </Badge>
+            )}
+            {transferRole === 'dest' && (
+              <Badge
+                size="sm"
+                dot
+                className="border-emerald-300/45 bg-emerald-500/30 text-emerald-50 backdrop-blur-sm"
+              >
+                Ví đích
+              </Badge>
+            )}
           </div>
           <p className="mt-3 truncate text-base font-semibold text-white/95">
             {wallet.name}
@@ -260,7 +294,7 @@ function WalletCard({
           Chi tiết
         </button>
 
-        {!isInactive && (
+        {!isInactive ? (
           <button
             type="button"
             onClick={() => onTransfer(wallet.id)}
@@ -268,6 +302,15 @@ function WalletCard({
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
             Chuyển
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onDelete(wallet)}
+            className="inline-flex items-center gap-1 rounded-xl border border-rose-300/35 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-100 backdrop-blur-sm transition hover:bg-rose-500/35"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Xóa ví
           </button>
         )}
 
@@ -289,18 +332,32 @@ function WalletCard({
               className="absolute bottom-full right-0 z-30 mb-2 min-w-[160px] overflow-hidden rounded-xl border border-app-border bg-app-surface p-1 text-app-text shadow-xl"
             >
               {isInactive ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onRestore(wallet);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-emerald-600 transition hover:bg-app-soft"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Khôi phục ví
-                </button>
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onRestore(wallet);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-emerald-600 transition hover:bg-app-soft"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Khôi phục ví
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete(wallet);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-500 transition hover:bg-app-soft"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Xóa ví hoàn toàn
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -339,31 +396,32 @@ function WalletCard({
 
 export function Wallets() {
   const { confirm, confirmModal } = useConfirm();
+  const { showSuccess, showError, showWarning } = useToast();
   const [allWallets, setAllWallets] = useState([]);
   const [statusFilter, setStatusFilter] = useState('active');
   const [transfers, setTransfers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState('');
-  const [notice, setNotice] = useState('');
 
   // Create / Edit wallet modal
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [editingWallet, setEditingWallet] = useState(null);
   const [walletForm, setWalletForm] = useState(initialWalletForm);
-  const [walletFormErr, setWalletFormErr] = useState('');
+  const [walletNameError, setWalletNameError] = useState('');
   const [savingWallet, setSavingWallet] = useState(false);
+  const walletNameInputRef = useRef(null);
 
   // Detail modal
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState(null);
 
-  // Transfer modal
-  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  // Two-state right-side transfer panel (hidden by default until Chuyển / Chuyển tiền clicked)
+  const [transferPanelOpen, setTransferPanelOpen] = useState(false);
   const [editingTransfer, setEditingTransfer] = useState(null);
   const [transferForm, setTransferForm] = useState(initialTransferForm);
-  const [transferFormErr, setTransferFormErr] = useState('');
   const [savingTransfer, setSavingTransfer] = useState(false);
+  const savingTransferRef = useRef(false);
+  const transferPanelRef = useRef(null);
 
   // Deactivate blocked modal (wallet still has balance)
   const [blockedWallet, setBlockedWallet] = useState(null);
@@ -392,6 +450,12 @@ export function Wallets() {
 
   useRealtime(['wallets', 'transactions', 'savings', 'goals'], () => {
     load();
+    if (detailOpen && detailData?.id) {
+      api
+        .get(`/wallets/${detailData.id}`)
+        .then(({ data }) => setDetailData(data))
+        .catch(() => {});
+    }
   });
 
   const activeWallets = useMemo(
@@ -415,20 +479,39 @@ export function Wallets() {
     [activeWallets.length, inactiveWallets.length]
   );
 
+  const isDuplicateWalletName = useCallback(
+    (rawName, excludeWalletId = null) => {
+      const targetKey = normalizeNameKey(rawName);
+      if (!targetKey) return false;
+      return allWallets.some(
+        (w) =>
+          (excludeWalletId == null || Number(w.id) !== Number(excludeWalletId)) &&
+          normalizeNameKey(w.name) === targetKey
+      );
+    },
+    [allWallets]
+  );
+
+  const focusWalletNameInput = () => {
+    const el = walletNameInputRef.current;
+    if (el) {
+      el.focus();
+      if (typeof el.select === 'function') {
+        el.select();
+      }
+    }
+  };
+
   const openCreateWallet = () => {
-    setErr('');
-    setNotice('');
-    setWalletFormErr('');
     setEditingWallet(null);
     setWalletForm(initialWalletForm);
+    setWalletNameError('');
     setWalletModalOpen(true);
   };
 
   const openEditWallet = (wallet) => {
-    setErr('');
-    setNotice('');
-    setWalletFormErr('');
     setEditingWallet(wallet);
+    setWalletNameError('');
     setWalletForm({
       name: wallet.name || '',
       type: wallet.type || 'cash',
@@ -441,10 +524,19 @@ export function Wallets() {
 
   const submitWallet = async (e) => {
     e.preventDefault();
-    setWalletFormErr('');
-    const name = walletForm.name.trim();
+    const name = cleanEntityName(walletForm.name);
     if (!name) {
-      setWalletFormErr('Tên ví không được để trống');
+      const msg = 'Tên ví không được để trống';
+      setWalletNameError(msg);
+      showError(msg);
+      focusWalletNameInput();
+      return;
+    }
+
+    if (isDuplicateWalletName(name, editingWallet?.id ?? null)) {
+      setWalletNameError(DUPLICATE_NAME_MESSAGE);
+      showError(DUPLICATE_NAME_MESSAGE);
+      focusWalletNameInput();
       return;
     }
 
@@ -459,7 +551,7 @@ export function Wallets() {
       const rawInit = unformatNumberInput(walletForm.initialBalance || '0');
       const initialBalance = rawInit === '' ? 0 : Number(rawInit);
       if (!Number.isInteger(initialBalance) || initialBalance < 0) {
-        setWalletFormErr('Số dư ban đầu phải là số nguyên không âm (VNĐ)');
+        showError('Số dư ban đầu phải là số nguyên không âm (VNĐ)');
         return;
       }
       payload.initialBalance = initialBalance;
@@ -467,29 +559,39 @@ export function Wallets() {
 
     try {
       setSavingWallet(true);
+      setWalletNameError('');
       if (editingWallet) {
         await api.put(`/wallets/${editingWallet.id}`, payload);
-        setNotice(`Đã cập nhật ví "${name}".`);
+        showSuccess(`Đã cập nhật ví "${name}" thành công!`, 4500);
       } else {
         await api.post('/wallets', payload);
-        setNotice(`Đã tạo ví "${name}".`);
+        showSuccess(`Đã tạo ví "${name}" thành công!`, 4500);
       }
       setWalletModalOpen(false);
       await load();
     } catch (ex) {
-      setWalletFormErr(
-        ex.response?.data?.message ||
-          ex.response?.data?.details?.join?.(', ') ||
-          'Không thể lưu ví'
-      );
+      const errData = ex.response?.data;
+      const errMsg =
+        errData?.message ||
+        errData?.details?.join?.(', ') ||
+        'Không thể lưu ví';
+      if (
+        ex.response?.status === 409 ||
+        errData?.code === 'DUPLICATE_NAME' ||
+        errData?.field === 'name'
+      ) {
+        setWalletNameError(errMsg);
+        showError(errMsg);
+        setTimeout(() => focusWalletNameInput(), 0);
+      } else {
+        showError(errMsg);
+      }
     } finally {
       setSavingWallet(false);
     }
   };
 
   const deactivateWallet = async (wallet) => {
-    setErr('');
-    setNotice('');
     const bal = Math.round(Number(wallet.balance || 0));
     if (bal > 0) {
       setBlockedWallet(wallet);
@@ -504,21 +606,19 @@ export function Wallets() {
     if (!ok) return;
     try {
       await api.post(`/wallets/${wallet.id}/deactivate`);
-      setNotice(`Đã tạm ngừng sử dụng ví "${wallet.name}".`);
+      showSuccess(`Đã tạm ngừng sử dụng ví "${wallet.name}" thành công!`, 4500);
       await load();
     } catch (ex) {
       const msg = ex.response?.data?.message || 'Không thể tạm ngừng ví';
       if (msg.includes('vẫn còn số dư')) {
         setBlockedWallet(wallet);
       } else {
-        setErr(msg);
+        showError(msg);
       }
     }
   };
 
   const restoreWallet = async (wallet) => {
-    setErr('');
-    setNotice('');
     const ok = await confirm({
       title: 'Khôi phục ví',
       message: `Khôi phục ví "${wallet.name}" về trạng thái Đang hoạt động?`,
@@ -528,10 +628,31 @@ export function Wallets() {
     if (!ok) return;
     try {
       await api.post(`/wallets/${wallet.id}/restore`);
-      setNotice(`Đã khôi phục ví "${wallet.name}".`);
+      showSuccess(`Đã khôi phục ví "${wallet.name}" thành công!`, 4500);
       await load();
     } catch (ex) {
-      setErr(ex.response?.data?.message || 'Không thể khôi phục ví');
+      showError(ex.response?.data?.message || 'Không thể khôi phục ví');
+    }
+  };
+
+  const deleteWallet = async (wallet) => {
+    const ok = await confirm({
+      title: 'Xác nhận xóa ví hoàn toàn',
+      message: `Bạn có chắc chắn muốn xóa hoàn toàn ví "${wallet.name}"? Hành động này không thể khôi phục lại ví. Toàn bộ lịch sử giao dịch cũ (nếu có) vẫn được bảo toàn để đảm bảo chính xác báo cáo tài chính.`,
+      confirmText: 'Xóa hoàn toàn',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/wallets/${wallet.id}`);
+      if (detailOpen && detailData?.id === wallet.id) {
+        setDetailOpen(false);
+        setDetailData(null);
+      }
+      showSuccess(`Đã xóa hoàn toàn ví "${wallet.name}" thành công!`, 4500);
+      await load();
+    } catch (ex) {
+      showError(ex.response?.data?.message || 'Không thể xóa ví hoàn toàn');
     }
   };
 
@@ -543,18 +664,24 @@ export function Wallets() {
       const { data } = await api.get(`/wallets/${walletId}`);
       setDetailData(data);
     } catch (ex) {
-      setErr(ex.response?.data?.message || 'Không thể tải chi tiết ví');
+      showError(ex.response?.data?.message || 'Không thể tải chi tiết ví');
       setDetailOpen(false);
     } finally {
       setDetailLoading(false);
     }
   };
 
-  const openTransferModal = (fromWalletId = '', prefillAmount = '') => {
-    setErr('');
-    setNotice('');
-    setTransferFormErr('');
+  const openTransferPanel = (fromWalletId = '', prefillAmount = '') => {
+    if (activeWallets.length < 2) {
+      showWarning(
+        'Bạn cần có ít nhất 2 ví đang hoạt động để thực hiện chuyển tiền giữa các ví.'
+      );
+      return;
+    }
+    savingTransferRef.current = false;
+    setSavingTransfer(false);
     setEditingTransfer(null);
+    setStatusFilter('active');
     const defaultFrom = fromWalletId
       ? String(fromWalletId)
       : activeWallets[0]
@@ -569,25 +696,69 @@ export function Wallets() {
       note: '',
       date: nowLocalDateTime(),
     });
-    setTransferModalOpen(true);
+    setTransferPanelOpen(true);
+    setTimeout(() => {
+      transferPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 80);
   };
+
+  const closeTransferPanel = () => {
+    setTransferPanelOpen(false);
+    setEditingTransfer(null);
+    setTransferForm({
+      fromWalletId: '',
+      toWalletId: '',
+      amount: '',
+      note: '',
+      date: nowLocalDateTime(),
+    });
+  };
+
+  const sourceWallet = useMemo(
+    () =>
+      activeWallets.find((w) => String(w.id) === String(transferForm.fromWalletId)) || null,
+    [activeWallets, transferForm.fromWalletId]
+  );
+
+  const destWallet = useMemo(
+    () =>
+      activeWallets.find((w) => String(w.id) === String(transferForm.toWalletId)) || null,
+    [activeWallets, transferForm.toWalletId]
+  );
+
+  const transferAmountValue = Number(unformatNumberInput(transferForm.amount));
+  const sameWalletSelected =
+    Boolean(transferForm.fromWalletId) &&
+    Boolean(transferForm.toWalletId) &&
+    String(transferForm.fromWalletId) === String(transferForm.toWalletId);
+  const exceedsSourceWallet =
+    Boolean(sourceWallet) &&
+    Number.isFinite(transferAmountValue) &&
+    transferAmountValue > Number(sourceWallet.balance || 0);
+  const isTransferPanelVisible = transferPanelOpen && statusFilter === 'active';
 
   const submitTransfer = async (e) => {
     e.preventDefault();
-    setTransferFormErr('');
+    if (savingTransfer || savingTransferRef.current) return;
     const fromWalletId = Number(transferForm.fromWalletId);
     const toWalletId = Number(transferForm.toWalletId);
     const amount = Number(unformatNumberInput(transferForm.amount));
     if (!fromWalletId || !toWalletId) {
-      setTransferFormErr('Vui lòng chọn ví nguồn và ví đích');
+      showError('Vui lòng chọn ví nguồn và ví đích');
       return;
     }
     if (fromWalletId === toWalletId) {
-      setTransferFormErr('Ví nguồn và ví đích không được trùng nhau');
+      showError('Ví nguồn và ví đích không được trùng nhau');
       return;
     }
     if (!Number.isInteger(amount) || amount <= 0) {
-      setTransferFormErr('Số tiền chuyển phải là số nguyên lớn hơn 0 (VNĐ)');
+      showError('Số tiền chuyển phải là số nguyên lớn hơn 0 (VNĐ)');
+      return;
+    }
+    if (sourceWallet && amount > Number(sourceWallet.balance || 0)) {
+      showError(
+        `Ví nguồn "${sourceWallet.name}" chỉ còn ${formatVND(sourceWallet.balance)}, không đủ để chuyển ${formatVND(amount)}.`
+      );
       return;
     }
 
@@ -599,27 +770,46 @@ export function Wallets() {
       date: transferForm.date ? new Date(transferForm.date).toISOString() : undefined,
     };
 
+    const fromWalletObj = activeWallets.find((w) => Number(w.id) === fromWalletId);
+    const toWalletObj = activeWallets.find((w) => Number(w.id) === toWalletId);
+    let transferSucceeded = false;
+
     try {
+      savingTransferRef.current = true;
       setSavingTransfer(true);
       if (editingTransfer) {
         await api.put(`/wallets/transfers/${editingTransfer.id}`, payload);
-        setNotice('Đã cập nhật giao dịch chuyển tiền.');
+        transferSucceeded = true;
+        closeTransferPanel();
+        showSuccess('Đã cập nhật giao dịch chuyển tiền thành công!', 4500);
       } else {
         await api.post('/wallets/transfers', payload, {
           headers: { 'Idempotency-Key': makeIdempotencyKey() },
         });
-        setNotice('Đã chuyển tiền giữa các ví thành công (không tính thu/chi).');
+        transferSucceeded = true;
+        closeTransferPanel();
+        showSuccess(
+          `Đã chuyển tiền ${formatVND(amount)} từ "${fromWalletObj?.name || 'ví nguồn'}" sang "${toWalletObj?.name || 'ví đích'}" thành công!`,
+          4500
+        );
       }
-      setTransferModalOpen(false);
-      await load();
     } catch (ex) {
-      setTransferFormErr(
+      showError(
         ex.response?.data?.message ||
           ex.response?.data?.details?.join?.(', ') ||
           'Không thể thực hiện chuyển tiền'
       );
     } finally {
+      savingTransferRef.current = false;
       setSavingTransfer(false);
+    }
+
+    if (transferSucceeded) {
+      try {
+        await load();
+      } catch {
+        // Realtime SSE will resync
+      }
     }
   };
 
@@ -628,9 +818,7 @@ export function Wallets() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Nguồn tiền"
         title="Ví của bạn"
-        description="Quản lý các tài khoản tiền mặt, ngân hàng, chuyển tiền nội bộ và theo dõi số dư khả dụng."
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-3 rounded-2xl ds-glass px-4 py-2.5">
@@ -648,7 +836,7 @@ export function Wallets() {
               variant="secondary"
               leftIcon={ArrowLeftRight}
               disabled={activeWallets.length < 2}
-              onClick={() => openTransferModal()}
+              onClick={() => openTransferPanel()}
             >
               Chuyển tiền
             </Button>
@@ -662,35 +850,12 @@ export function Wallets() {
       <Tabs
         items={statusTabs}
         value={statusFilter}
-        onChange={setStatusFilter}
+        onChange={(nextTab) => {
+          if (nextTab !== 'active') closeTransferPanel();
+          setStatusFilter(nextTab);
+        }}
         layoutId="wallets-status-tabs"
       />
-
-      {err && (
-        <div
-          className="rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            backgroundColor: 'var(--app-danger-soft)',
-            borderColor: 'var(--app-danger-border)',
-            color: 'var(--app-danger-text)',
-          }}
-        >
-          {err}
-        </div>
-      )}
-
-      {notice && (
-        <div
-          className="rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            backgroundColor: 'var(--app-income-soft)',
-            borderColor: 'var(--app-income-border)',
-            color: 'var(--app-income-text)',
-          }}
-        >
-          {notice}
-        </div>
-      )}
 
       {loading ? (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -703,13 +868,11 @@ export function Wallets() {
           <EmptyState
             icon={PauseCircle}
             title="Không có ví đã ngừng sử dụng"
-            description="Các ví bạn tạm ngừng sử dụng sẽ xuất hiện tại đây và có thể khôi phục bất kỳ lúc nào."
           />
         ) : (
           <EmptyState
             icon={Wallet2}
             title="Chưa có ví đang hoạt động"
-            description="Hãy bấm Thêm ví mới để tạo ví đầu tiên hoặc khôi phục ví đã ngừng sử dụng."
             action={
               <Button leftIcon={Plus} onClick={openCreateWallet}>
                 Tạo ví đầu tiên
@@ -718,21 +881,270 @@ export function Wallets() {
           />
         )
       ) : (
-        <StaggerContainer className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {displayedWallets.map((w, index) => (
-            <StaggerItem key={w.id}>
-              <WalletCard
-                wallet={w}
-                index={index}
-                onDetail={openDetail}
-                onTransfer={openTransferModal}
-                onEdit={openEditWallet}
-                onDeactivate={deactivateWallet}
-                onRestore={restoreWallet}
-              />
-            </StaggerItem>
-          ))}
-        </StaggerContainer>
+        <div
+          className={`grid items-start gap-6 transition-all duration-300 ${
+            isTransferPanelVisible ? 'lg:grid-cols-12' : 'grid-cols-1'
+          }`}
+        >
+          <div
+            data-wallets-list=""
+            className={`transition-all duration-300 ${
+              isTransferPanelVisible ? 'lg:col-span-7' : ''
+            }`}
+          >
+            <StaggerContainer
+              className={`grid gap-5 transition-all duration-300 ${
+                isTransferPanelVisible
+                  ? 'sm:grid-cols-2'
+                  : 'md:grid-cols-2 lg:grid-cols-3'
+              }`}
+            >
+              {displayedWallets.map((w, index) => {
+                const transferRole = isTransferPanelVisible
+                  ? String(transferForm.fromWalletId) === String(w.id)
+                    ? 'source'
+                    : String(transferForm.toWalletId) === String(w.id)
+                      ? 'dest'
+                      : null
+                  : null;
+                return (
+                  <StaggerItem key={w.id}>
+                    <WalletCard
+                      wallet={w}
+                      index={index}
+                      transferRole={transferRole}
+                      onDetail={openDetail}
+                      onTransfer={openTransferPanel}
+                      onEdit={openEditWallet}
+                      onDeactivate={deactivateWallet}
+                      onRestore={restoreWallet}
+                      onDelete={deleteWallet}
+                    />
+                  </StaggerItem>
+                );
+              })}
+            </StaggerContainer>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {isTransferPanelVisible && (
+              <motion.div
+                ref={transferPanelRef}
+                key="wallet-transfer-panel"
+                data-wallet-transfer-panel=""
+                initial={{ opacity: 0, x: 24, scale: 0.98 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 24, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: MOTION_EASE }}
+                className="w-full lg:col-span-5"
+              >
+                <Card variant="glass-strong">
+                  <CardHeader bordered>
+                    <div className="min-w-0 flex-1">
+                      <CardTitle>
+                        {editingTransfer
+                          ? 'Sửa giao dịch chuyển tiền'
+                          : 'Chuyển tiền giữa các ví'}
+                      </CardTitle>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Đóng panel chuyển tiền"
+                      disabled={savingTransfer}
+                      onClick={closeTransferPanel}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </CardHeader>
+
+                  <form onSubmit={submitTransfer} className="space-y-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Select
+                        required
+                        label="Ví nguồn"
+                        disabled={savingTransfer}
+                        value={transferForm.fromWalletId}
+                        onChange={(e) => {
+                          const nextFrom = e.target.value;
+                          setTransferForm((f) => {
+                            let nextTo = f.toWalletId;
+                            if (nextFrom && nextFrom === f.toWalletId) {
+                              nextTo =
+                                activeWallets
+                                  .find((w) => String(w.id) !== nextFrom)
+                                  ?.id?.toString() || '';
+                            }
+                            return { ...f, fromWalletId: nextFrom, toWalletId: nextTo };
+                          });
+                        }}
+                      >
+                        <option value="">-- Chọn ví nguồn --</option>
+                        {activeWallets.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} — {formatVND(w.balance)}
+                          </option>
+                        ))}
+                      </Select>
+
+                      <Select
+                        required
+                        label="Ví đích"
+                        disabled={savingTransfer}
+                        value={transferForm.toWalletId}
+                        onChange={(e) =>
+                          setTransferForm((f) => ({ ...f, toWalletId: e.target.value }))
+                        }
+                      >
+                        <option value="">-- Chọn ví đích --</option>
+                        {activeWallets.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} — {formatVND(w.balance)}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 rounded-xl border border-app-border bg-app-soft/60 p-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="text-app-muted">Ví nguồn</p>
+                        <p className="mt-0.5 truncate font-semibold text-app-text">
+                          {sourceWallet?.name || 'Chưa chọn'}
+                        </p>
+                        <p className="font-bold ds-tabular text-app-primary">
+                          {sourceWallet ? formatVND(sourceWallet.balance) : '—'}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-app-muted">Ví đích</p>
+                        <p className="mt-0.5 truncate font-semibold text-app-text">
+                          {destWallet?.name || 'Chưa chọn'}
+                        </p>
+                        <p className="font-bold ds-tabular text-app-text">
+                          {destWallet ? formatVND(destWallet.balance) : '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Input
+                        required
+                        label="Số tiền chuyển (VNĐ)"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        className="font-semibold ds-tabular"
+                        disabled={savingTransfer}
+                        value={transferForm.amount}
+                        onChange={(e) =>
+                          setTransferForm((f) => ({
+                            ...f,
+                            amount: formatNumberInput(e.target.value),
+                          }))
+                        }
+                      />
+                      {sourceWallet && Number(sourceWallet.balance) > 0 && (
+                        <button
+                          type="button"
+                          disabled={savingTransfer}
+                          onClick={() =>
+                            setTransferForm((f) => ({
+                              ...f,
+                              amount: formatNumberInput(
+                                String(Math.round(Number(sourceWallet.balance)))
+                              ),
+                            }))
+                          }
+                          className="mt-1 text-xs font-semibold text-app-primary hover:underline disabled:opacity-50"
+                        >
+                          Chuyển toàn bộ ({formatVND(sourceWallet.balance)})
+                        </button>
+                      )}
+                    </div>
+
+                    {sameWalletSelected && (
+                      <p
+                        className="text-xs font-semibold"
+                        style={{ color: 'var(--app-danger-text)' }}
+                      >
+                        Ví nguồn và ví đích không được trùng nhau.
+                      </p>
+                    )}
+
+                    {exceedsSourceWallet && (
+                      <p
+                        className="text-xs font-semibold"
+                        style={{ color: 'var(--app-danger-text)' }}
+                      >
+                        Cảnh báo: Số tiền chuyển vượt số dư ví nguồn (
+                        {formatVND(sourceWallet.balance)}).
+                      </p>
+                    )}
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Input
+                        label="Ngày giờ"
+                        type="datetime-local"
+                        max={getCurrentDateTimeLocalString()}
+                        disabled={savingTransfer}
+                        value={transferForm.date}
+                        onChange={(e) =>
+                          setTransferForm((f) => ({
+                            ...f,
+                            date: clampDateTimeLocal(e.target.value),
+                          }))
+                        }
+                      />
+
+                      <Input
+                        label="Ghi chú (tuỳ chọn)"
+                        placeholder="Ví dụ: Rút tiền mặt..."
+                        disabled={savingTransfer}
+                        value={transferForm.note}
+                        onChange={(e) =>
+                          setTransferForm((f) => ({ ...f, note: e.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="flex gap-3 pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        disabled={savingTransfer}
+                        onClick={closeTransferPanel}
+                        className="shrink-0"
+                      >
+                        Hủy
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        fullWidth
+                        size="lg"
+                        leftIcon={ArrowLeftRight}
+                        loading={savingTransfer}
+                        disabled={
+                          savingTransfer ||
+                          !sourceWallet ||
+                          !destWallet ||
+                          sameWalletSelected ||
+                          exceedsSourceWallet
+                        }
+                      >
+                        {editingTransfer
+                          ? 'Cập nhật chuyển tiền'
+                          : 'Xác nhận chuyển tiền'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       )}
 
       {/* Transfer History */}
@@ -740,20 +1152,7 @@ export function Wallets() {
         <CardHeader bordered>
           <div>
             <CardTitle>Lịch sử chuyển tiền giữa các ví</CardTitle>
-            <CardDescription>
-              Các lượt chuyển tiền nội bộ không được tính vào thu nhập hay chi tiêu.
-            </CardDescription>
           </div>
-          {activeWallets.length >= 2 && (
-            <Button
-              size="sm"
-              variant="secondary"
-              leftIcon={ArrowLeftRight}
-              onClick={() => openTransferModal()}
-            >
-              Chuyển tiền mới
-            </Button>
-          )}
         </CardHeader>
 
         <Table>
@@ -801,34 +1200,30 @@ export function Wallets() {
       {/* Create / Edit Wallet Modal */}
       <Modal
         open={walletModalOpen}
-        onClose={() => setWalletModalOpen(false)}
+        onClose={() => {
+          setWalletModalOpen(false);
+          setWalletNameError('');
+        }}
         title={editingWallet ? `Sửa ví: ${editingWallet.name}` : 'Thêm ví mới'}
-        description={
-          editingWallet
-            ? 'Cập nhật thông tin ví. Số dư ban đầu không thể thay đổi sau khi đã tạo ví.'
-            : 'Số dư ban đầu không được tính là thu nhập.'
-        }
       >
         <form onSubmit={submitWallet} className="space-y-4">
-          {walletFormErr && (
-            <div
-              className="rounded-xl border px-3 py-2 text-xs font-medium"
-              style={{
-                backgroundColor: 'var(--app-danger-soft)',
-                borderColor: 'var(--app-danger-border)',
-                color: 'var(--app-danger-text)',
-              }}
-            >
-              {walletFormErr}
-            </div>
-          )}
-
           <Input
+            ref={walletNameInputRef}
             required
             label="Tên ví"
             placeholder="Ví dụ: Ngân hàng VCB, Tiền mặt..."
             value={walletForm.name}
-            onChange={(e) => setWalletForm((f) => ({ ...f, name: e.target.value }))}
+            error={walletNameError}
+            onChange={(e) => {
+              const nextName = e.target.value;
+              setWalletForm((f) => ({ ...f, name: nextName }));
+              if (walletNameError) {
+                const cleaned = cleanEntityName(nextName);
+                if (!cleaned || !isDuplicateWalletName(cleaned, editingWallet?.id ?? null)) {
+                  setWalletNameError('');
+                }
+              }
+            }}
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -916,110 +1311,6 @@ export function Wallets() {
         </form>
       </Modal>
 
-      {/* Transfer Modal */}
-      <Modal
-        open={transferModalOpen}
-        onClose={() => setTransferModalOpen(false)}
-        title={editingTransfer ? 'Sửa giao dịch chuyển tiền' : 'Chuyển tiền giữa các ví'}
-        description="Số tiền sẽ được trừ khỏi ví nguồn và cộng vào ví đích. Không tính là thu nhập hay chi tiêu."
-      >
-        <form onSubmit={submitTransfer} className="space-y-4">
-          {transferFormErr && (
-            <div
-              className="rounded-xl border px-3 py-2 text-xs font-medium"
-              style={{
-                backgroundColor: 'var(--app-danger-soft)',
-                borderColor: 'var(--app-danger-border)',
-                color: 'var(--app-danger-text)',
-              }}
-            >
-              {transferFormErr}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Select
-              required
-              label="Ví nguồn"
-              value={transferForm.fromWalletId}
-              onChange={(e) =>
-                setTransferForm((f) => ({ ...f, fromWalletId: e.target.value }))
-              }
-            >
-              <option value="">-- Chọn ví nguồn --</option>
-              {activeWallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({formatVND(w.balance)})
-                </option>
-              ))}
-            </Select>
-
-            <Select
-              required
-              label="Ví đích"
-              value={transferForm.toWalletId}
-              onChange={(e) =>
-                setTransferForm((f) => ({ ...f, toWalletId: e.target.value }))
-              }
-            >
-              <option value="">-- Chọn ví đích --</option>
-              {activeWallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({formatVND(w.balance)})
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <Input
-            required
-            label="Số tiền chuyển (VNĐ)"
-            inputMode="numeric"
-            placeholder="0"
-            value={transferForm.amount}
-            onChange={(e) =>
-              setTransferForm((f) => ({
-                ...f,
-                amount: formatNumberInput(e.target.value),
-              }))
-            }
-          />
-
-          <Input
-            label="Ngày giờ"
-            type="datetime-local"
-            max={getCurrentDateTimeLocalString()}
-            value={transferForm.date}
-            onChange={(e) =>
-              setTransferForm((f) => ({
-                ...f,
-                date: clampDateTimeLocal(e.target.value),
-              }))
-            }
-          />
-
-          <Input
-            label="Ghi chú (tuỳ chọn)"
-            placeholder="Ví dụ: Rút tiền mặt từ ngân hàng..."
-            value={transferForm.note}
-            onChange={(e) => setTransferForm((f) => ({ ...f, note: e.target.value }))}
-          />
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setTransferModalOpen(false)}
-            >
-              Hủy
-            </Button>
-            <Button type="submit" loading={savingTransfer}>
-              {editingTransfer ? 'Cập nhật chuyển tiền' : 'Xác nhận chuyển tiền'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
       {/* Wallet Detail Modal */}
       <Modal
         open={detailOpen}
@@ -1074,6 +1365,30 @@ export function Wallets() {
                   -{formatVND(detailData.stats?.totalTransferOut || 0)}
                 </p>
               </div>
+              <div className="rounded-xl border border-app-border p-3">
+                <p className="text-[11px] text-app-subtle">Nạp quỹ tiết kiệm</p>
+                <p className="mt-1 text-base font-bold ds-tabular text-sky-600">
+                  -{formatVND(detailData.stats?.totalSavingsDeposit || 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-app-border p-3">
+                <p className="text-[11px] text-app-subtle">Rút quỹ tiết kiệm</p>
+                <p className="mt-1 text-base font-bold ds-tabular text-emerald-600">
+                  +{formatVND(detailData.stats?.totalSavingsWithdraw || 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-app-border p-3">
+                <p className="text-[11px] text-app-subtle">Nạp mục tiêu</p>
+                <p className="mt-1 text-base font-bold ds-tabular text-indigo-600">
+                  -{formatVND(detailData.stats?.totalGoalDeposit || 0)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-app-border p-3">
+                <p className="text-[11px] text-app-subtle">Rút mục tiêu</p>
+                <p className="mt-1 text-base font-bold ds-tabular text-emerald-600">
+                  +{formatVND(detailData.stats?.totalGoalWithdraw || 0)}
+                </p>
+              </div>
             </div>
 
             <div className="rounded-xl border border-app-border p-3 text-xs text-app-muted">
@@ -1081,7 +1396,8 @@ export function Wallets() {
               <div className="flex flex-wrap gap-2">
                 <Badge size="sm">Giao dịch: {detailData.linked?.transactions || 0}</Badge>
                 <Badge size="sm">Ngân sách: {detailData.linked?.budgets || 0}</Badge>
-                <Badge size="sm">Quỹ tiết kiệm: {detailData.linked?.savingsTransfers || 0}</Badge>
+                <Badge size="sm">Quỹ tiết kiệm: {detailData.linked?.savingsAccounts || 0}</Badge>
+                <Badge size="sm">GD quỹ: {detailData.linked?.savingsTransfers || 0}</Badge>
                 <Badge size="sm">Mục tiêu: {detailData.linked?.goals || 0}</Badge>
                 <Badge size="sm">
                   Chuyển ví: {(detailData.linked?.transfersIn || 0) + (detailData.linked?.transfersOut || 0)}
@@ -1143,12 +1459,12 @@ export function Wallets() {
                 const target = blockedWallet;
                 setBlockedWallet(null);
                 if (activeWallets.length < 2) {
-                  setErr(
+                  showWarning(
                     'Bạn cần có ít nhất 2 ví đang hoạt động để chuyển toàn bộ số dư sang ví khác.'
                   );
                   return;
                 }
-                openTransferModal(target.id, target.balance);
+                openTransferPanel(target.id, target.balance);
               }}
             >
               Chuyển tiền ngay

@@ -203,7 +203,6 @@ function AutoFitValue({ children, maxSize = 26, minSize = 14, className = '' }) 
   return (
     <p
       ref={textRef}
-      title={typeof children === 'string' || typeof children === 'number' ? String(children) : undefined}
       className={cn(
         'w-full whitespace-nowrap overflow-hidden text-ellipsis font-bold tracking-tight leading-tight ds-tabular text-app-text',
         className

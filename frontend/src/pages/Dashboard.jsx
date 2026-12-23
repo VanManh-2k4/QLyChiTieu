@@ -366,9 +366,6 @@ export function Dashboard() {
                 <h2 className="text-section-title text-app-text">
                   Nhắc nhở ngân sách & gợi ý chi tiêu
                 </h2>
-                <p className="text-xs text-app-muted">
-                  Phân tích tiến độ sử dụng ngân sách của tháng hiện tại
-                </p>
               </div>
             </div>
             <Badge variant="primary" dot>
@@ -410,7 +407,7 @@ export function Dashboard() {
                 {formatVND(budgetInsights?.suggestedDailySpend?.today)}
               </p>
               <p className="mt-2.5 text-xs text-app-muted">
-                Định mức trung bình cho {daysRemainingInMonth} ngày còn lại
+                Còn {daysRemainingInMonth} ngày trong tháng
               </p>
             </div>
 
@@ -420,9 +417,6 @@ export function Dashboard() {
               </p>
               <p className="mt-2 text-2xl font-bold ds-tabular text-app-primary">
                 {formatVND(budgetInsights?.totalRemaining)}
-              </p>
-              <p className="mt-2.5 text-xs text-app-muted">
-                Tổng hạn mức khả dụng đến cuối tháng
               </p>
             </div>
           </div>
@@ -510,7 +504,7 @@ export function Dashboard() {
                 </div>
                 <div>
                   <CardTitle>Chi tiêu theo danh mục</CardTitle>
-                  <CardDescription>Phân bổ chi tiêu của {currentMonthLabel}</CardDescription>
+                  <CardDescription>{currentMonthLabel}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -520,7 +514,6 @@ export function Dashboard() {
                 <EmptyState
                   icon={PieIcon}
                   title="Chưa có dữ liệu chi tiêu"
-                  description="Các giao dịch chi tiêu trong tháng này sẽ hiển thị tại đây."
                   className="h-full py-8"
                 />
               ) : (
@@ -700,7 +693,6 @@ export function Dashboard() {
                 </div>
                 <div>
                   <CardTitle>Giao dịch gần đây</CardTitle>
-                  <CardDescription>5 giao dịch mới nhất vừa phát sinh</CardDescription>
                 </div>
               </div>
               <Link to="/transactions">
@@ -714,7 +706,6 @@ export function Dashboard() {
               <EmptyState
                 icon={Receipt}
                 title="Chưa có giao dịch nào"
-                description="Thêm giao dịch thu chi đầu tiên để theo dõi biến động số dư."
                 className="py-8"
               />
             ) : (
@@ -824,7 +815,11 @@ export function Dashboard() {
                           {formatVND(goal.currentAmount)} / {formatVND(goal.targetAmount)}
                         </span>
                         {goal.stats?.daysRemaining !== undefined && (
-                          <span>Còn {goal.stats.daysRemaining} ngày</span>
+                          <span>
+                            {goal.stats.daysRemaining < 0
+                              ? `Quá hạn ${Math.abs(goal.stats.daysRemaining)} ngày`
+                              : `Còn ${goal.stats.daysRemaining} ngày`}
+                          </span>
                         )}
                       </div>
                     </div>

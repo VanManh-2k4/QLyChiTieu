@@ -7,9 +7,6 @@ export function ThemeTab({ selectedTheme, onSelectTheme }) {
     <div className="space-y-4">
       <div>
         <h2 className="text-section-title text-app-text">Giao diện & Bảng màu</h2>
-        <p className="mt-1 text-sm text-app-muted">
-          Chọn chủ đề phù hợp cho toàn bộ ứng dụng. Thay đổi được áp dụng và lưu tự động.
-        </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -86,10 +83,6 @@ export function ThemeTab({ selectedTheme, onSelectTheme }) {
                   </div>
                 </div>
               </div>
-
-              <p className="mt-3 text-xs font-medium text-app-muted">
-                {theme.description}
-              </p>
             </button>
           );
         })}

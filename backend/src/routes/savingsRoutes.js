@@ -10,8 +10,9 @@ import {
   idParamSchema,
   savingsAccountCreateSchema,
   savingsAccountUpdateSchema,
+  savingsAccountTransferSchema,
   savingsTransferSchema,
-  transactionQuerySchema,
+  savingsTransferQuerySchema,
 } from '../utils/validators.js';
 
 const router = Router();
@@ -29,10 +30,33 @@ router.put(
   validateBody(savingsAccountUpdateSchema),
   savingsController.updateAccount
 );
-router.delete('/accounts/:id', validateParams(idParamSchema), savingsController.removeAccount);
+router.delete(
+  '/accounts/:id',
+  validateParams(idParamSchema),
+  savingsController.removeAccount
+);
+router.post(
+  '/accounts/:id/deposit',
+  validateParams(idParamSchema),
+  validateBody(savingsAccountTransferSchema),
+  savingsController.depositToAccount
+);
+router.post(
+  '/accounts/:id/withdraw',
+  validateParams(idParamSchema),
+  validateBody(savingsAccountTransferSchema),
+  savingsController.withdrawFromAccount
+);
 
-router.post('/transfers', validateBody(savingsTransferSchema), savingsController.createTransfer);
-router.get('/transfers', validateQuery(transactionQuerySchema), savingsController.listTransfers);
+router.post(
+  '/transfers',
+  validateBody(savingsTransferSchema),
+  savingsController.createTransfer
+);
+router.get(
+  '/transfers',
+  validateQuery(savingsTransferQuerySchema),
+  savingsController.listTransfers
+);
 
 export default router;
-

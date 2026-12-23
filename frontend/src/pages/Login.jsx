@@ -3,11 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import api from '../services/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { AuthLayout } from '../layouts/AuthLayout.jsx';
 import { Button, Input } from '../components/ui/index.js';
 
 export function Login() {
   const { login } = useAuth();
+  const { showSuccess } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const emailRef = useRef(null);
@@ -17,15 +19,14 @@ export function Login() {
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (location.state?.message) {
-      setSuccessMessage(location.state.message);
+      showSuccess(location.state.message, 5000);
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-  }, [location.state?.message]);
+  }, [location.state?.message, showSuccess]);
 
   useEffect(() => {
     if (passwordError && !emailError) {
@@ -63,7 +64,6 @@ export function Login() {
   return (
     <AuthLayout
       title="Đăng nhập Spendify"
-      subtitle="Quản lý chi tiêu và ngân sách cá nhân"
       footer={
         <>
           Chưa có tài khoản?{' '}
@@ -76,19 +76,6 @@ export function Login() {
         </>
       }
     >
-      {successMessage && (
-        <div
-          className="mb-4 rounded-xl border px-3.5 py-2.5 text-center text-sm font-medium"
-          style={{
-            backgroundColor: 'rgba(16, 185, 129, 0.14)',
-            borderColor: 'rgba(52, 211, 153, 0.35)',
-            color: '#6ee7b7',
-          }}
-        >
-          {successMessage}
-        </div>
-      )}
-
       <form onSubmit={submit} className="space-y-4">
         <Input
           ref={emailRef}

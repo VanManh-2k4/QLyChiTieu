@@ -166,9 +166,6 @@ export function SavingsTab({
               <CardHeader bordered>
                 <div>
                   <CardTitle>Điều chỉnh ngân sách</CardTitle>
-                  <CardDescription>
-                    Tách riêng khỏi khoản tiết kiệm thực tế
-                  </CardDescription>
                 </div>
                 <Badge variant="neutral" size="sm">
                   {budgetAdjustments.length} đề xuất

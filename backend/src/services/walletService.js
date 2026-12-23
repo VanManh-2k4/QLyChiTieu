@@ -2,6 +2,11 @@ import { getDb } from '../database/db.js';
 import * as walletRepository from '../repositories/walletRepository.js';
 import { toSqlDate } from '../utils/date.js';
 import { logActivity } from './historyService.js';
+import {
+  DUPLICATE_NAME_MESSAGE,
+  cleanEntityName,
+  normalizeNameKey,
+} from '../utils/nameNormalizer.js';
 
 function assertNotFutureDate(txDate) {
   if (!(txDate instanceof Date) || Number.isNaN(txDate.getTime())) {
@@ -63,15 +68,26 @@ export function create(userId, data) {
     data.initialBalance !== undefined
       ? assertIntegerNonNegative(data.initialBalance, 'Số dư ban đầu')
       : 0;
-  const name = String(data.name || '').trim();
+  const name = cleanEntityName(data.name);
   if (!name) {
     const err = new Error('Tên ví không được để trống');
     err.status = 400;
+    err.field = 'name';
     throw err;
   }
+  const normName = normalizeNameKey(name);
 
   const db = getDb();
   const run = db.transaction(() => {
+    const dup = walletRepository.findByNormalizedName(userId, normName);
+    if (dup) {
+      const err = new Error(DUPLICATE_NAME_MESSAGE);
+      err.status = 409;
+      err.code = 'DUPLICATE_NAME';
+      err.field = 'name';
+      throw err;
+    }
+
     return walletRepository.create({
       userId,
       name,
@@ -83,7 +99,7 @@ export function create(userId, data) {
     });
   });
 
-  const created = run();
+  const created = run.immediate();
   logActivity({
     userId,
     actionType: 'create',
@@ -117,10 +133,23 @@ export function update(userId, walletId, data) {
 
     const patch = {};
     if (data.name !== undefined) {
-      const trimmed = String(data.name).trim();
+      const trimmed = cleanEntityName(data.name);
       if (!trimmed) {
         const err = new Error('Tên ví không được để trống');
         err.status = 400;
+        err.field = 'name';
+        throw err;
+      }
+      const dup = walletRepository.findByNormalizedName(
+        userId,
+        normalizeNameKey(trimmed),
+        walletId
+      );
+      if (dup) {
+        const err = new Error(DUPLICATE_NAME_MESSAGE);
+        err.status = 409;
+        err.code = 'DUPLICATE_NAME';
+        err.field = 'name';
         throw err;
       }
       patch.name = trimmed;
@@ -136,7 +165,7 @@ export function update(userId, walletId, data) {
     return { existing, updated };
   });
 
-  const { updated } = run();
+  const { updated } = run.immediate();
   logActivity({
     userId,
     actionType: 'update',
@@ -158,11 +187,63 @@ export function remove(userId, walletId) {
       throw err;
     }
 
+    const bal = Math.round(Number(w.balance || 0));
+    if (bal > 0) {
+      const err = new Error(
+        `Ví "${w.name}" vẫn còn số dư ${bal.toLocaleString('vi-VN')}đ. Vui lòng chuyển hết số dư trước khi xóa ví.`
+      );
+      err.status = 400;
+      throw err;
+    }
+
+    if (w.status === 'inactive') {
+      const activeFunds = db
+        .prepare(
+          `SELECT COUNT(*) AS count, COALESCE(SUM(balance), 0) AS totalBalance
+           FROM savings_accounts
+           WHERE walletId = ? AND userId = ? AND isDeleted = 0`
+        )
+        .get(walletId, userId);
+      if (Number(activeFunds?.count || 0) > 0) {
+        const totalBal = Math.round(Number(activeFunds.totalBalance || 0));
+        const err = new Error(
+          totalBal > 0
+            ? `Ví "${w.name}" đang liên kết với ${activeFunds.count} quỹ tiết kiệm còn số dư ${totalBal.toLocaleString('vi-VN')}đ. Vui lòng rút tiền và xóa quỹ tiết kiệm trước khi xóa ví.`
+            : `Ví "${w.name}" đang liên kết với ${activeFunds.count} quỹ tiết kiệm. Vui lòng xóa các quỹ tiết kiệm liên kết trước khi xóa hoàn toàn ví.`
+        );
+        err.status = 409;
+        throw err;
+      }
+
+      const activeGoals = db
+        .prepare(
+          `SELECT COUNT(*) AS count, COALESCE(SUM(currentAmount), 0) AS totalAmount
+           FROM saving_goals
+           WHERE walletId = ? AND userId = ? AND COALESCE(isDeleted, 0) = 0`
+        )
+        .get(walletId, userId);
+      if (Number(activeGoals?.count || 0) > 0) {
+        const totalAmt = Math.round(Number(activeGoals.totalAmount || 0));
+        const err = new Error(
+          totalAmt > 0
+            ? `Ví "${w.name}" đang liên kết với ${activeGoals.count} mục tiêu tiết kiệm còn ${totalAmt.toLocaleString('vi-VN')}đ. Vui lòng đổi ví liên kết hoặc rút tiền và xóa mục tiêu trước khi xóa ví.`
+            : `Ví "${w.name}" đang liên kết với ${activeGoals.count} mục tiêu tiết kiệm. Vui lòng đổi ví liên kết hoặc xóa các mục tiêu này trước khi xóa hoàn toàn ví.`
+        );
+        err.status = 409;
+        throw err;
+      }
+
+      walletRepository.softDelete(walletId, userId);
+      return w;
+    }
+
     const linked = walletRepository.getLinkedCounts(walletId, userId);
     if (linked.total > 0) {
       const parts = [];
       if (linked.transactions > 0) parts.push(`${linked.transactions} giao dịch`);
       if (linked.budgets > 0) parts.push(`${linked.budgets} ngân sách`);
+      if (linked.savingsAccounts > 0)
+        parts.push(`${linked.savingsAccounts} quỹ tiết kiệm`);
       if (linked.savingsTransfers > 0)
         parts.push(`${linked.savingsTransfers} giao dịch quỹ tiết kiệm`);
       if (linked.goals > 0) parts.push(`${linked.goals} mục tiêu tiết kiệm`);
@@ -172,7 +253,7 @@ export function remove(userId, walletId) {
       if (transferCount > 0) parts.push(`${transferCount} lượt chuyển tiền giữa ví`);
 
       const err = new Error(
-        `Không thể xóa ví "${w.name}" vì đang có dữ liệu liên kết (${parts.join(', ')}). Để bảo toàn lịch sử tài chính, vui lòng giữ lại ví hoặc xử lý các dữ liệu liên kết trước.`
+        `Không thể xóa ví "${w.name}" vì đang có dữ liệu liên kết (${parts.join(', ')}). Vui lòng tạm ngừng sử dụng ví trước khi xóa hoàn toàn.`
       );
       err.status = 409;
       err.linked = linked;
@@ -183,13 +264,17 @@ export function remove(userId, walletId) {
     return w;
   });
 
-  const w = run();
+  const w = run.immediate();
   logActivity({
     userId,
     actionType: 'delete',
     entityType: 'wallet',
     entityId: walletId,
-    title: `Xóa ví ${w.name}`,
+    title: `Xóa hoàn toàn ví ${w.name}`,
+    details:
+      w.status === 'inactive'
+        ? 'Xóa hoàn toàn ví đã tạm ngừng (lịch sử giao dịch cũ vẫn được bảo toàn)'
+        : null,
   });
 }
 
@@ -211,6 +296,42 @@ export function deactivate(userId, walletId) {
     if (bal > 0) {
       const err = new Error(
         `Ví "${w.name}" vẫn còn số dư ${bal.toLocaleString('vi-VN')}đ. Vui lòng chuyển hết sang ví khác trước khi ngừng sử dụng.`
+      );
+      err.status = 400;
+      throw err;
+    }
+    const linkedSavingsBalance = Math.round(
+      Number(
+        db
+          .prepare(
+            `SELECT COALESCE(SUM(balance), 0) AS total
+             FROM savings_accounts
+             WHERE walletId = ? AND userId = ? AND isDeleted = 0 AND balance > 0`
+          )
+          .get(walletId, userId)?.total || 0
+      )
+    );
+    if (linkedSavingsBalance > 0) {
+      const err = new Error(
+        `Ví "${w.name}" đang liên kết với quỹ tiết kiệm còn số dư ${linkedSavingsBalance.toLocaleString('vi-VN')}đ. Vui lòng rút hết tiền từ quỹ liên kết trước khi ngừng sử dụng ví.`
+      );
+      err.status = 400;
+      throw err;
+    }
+    const linkedGoalsBalance = Math.round(
+      Number(
+        db
+          .prepare(
+            `SELECT COALESCE(SUM(currentAmount), 0) AS total
+             FROM saving_goals
+             WHERE walletId = ? AND userId = ? AND COALESCE(isDeleted, 0) = 0 AND currentAmount > 0`
+          )
+          .get(walletId, userId)?.total || 0
+      )
+    );
+    if (linkedGoalsBalance > 0) {
+      const err = new Error(
+        `Ví "${w.name}" đang liên kết với mục tiêu tiết kiệm còn số dư ${linkedGoalsBalance.toLocaleString('vi-VN')}đ. Vui lòng rút hết tiền từ mục tiêu liên kết trước khi ngừng sử dụng ví.`
       );
       err.status = 400;
       throw err;

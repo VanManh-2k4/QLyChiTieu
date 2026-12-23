@@ -14,6 +14,7 @@ import {
 import api from '../services/api.js';
 import { useConfirm } from '../hooks/useConfirm.jsx';
 import { useRealtime } from '../hooks/useRealtime.jsx';
+import { useToast } from '../components/Toast.jsx';
 import {
   formatNumberInput,
   formatVND,
@@ -128,8 +129,7 @@ export function Transactions() {
   const [open, setOpen] = useState(false);
   const [budgets, setBudgets] = useState([]);
   const [form, setForm] = useState(initialTransactionForm);
-  const [err, setErr] = useState('');
-  const [pageErr, setPageErr] = useState('');
+  const { showSuccess, showError } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -234,8 +234,6 @@ export function Transactions() {
   });
 
   const openEdit = (tx) => {
-    setErr('');
-    setPageErr('');
     setCategoryFilter('');
     setShowAllCategories(false);
     setEditingTx(tx);
@@ -254,7 +252,6 @@ export function Transactions() {
   };
 
   const handleDelete = (tx) => {
-    setPageErr('');
     setDeleteConfirm(tx);
   };
 
@@ -263,37 +260,37 @@ export function Transactions() {
     try {
       await api.delete(`/transactions/${deleteConfirm.id}`);
       setDeleteConfirm(null);
+      showSuccess('Đã xóa giao dịch thành công!');
       const [w, b] = await Promise.all([api.get('/wallets'), api.get('/budgets')]);
       setWallets(w.data || []);
       setBudgets(b.data || []);
       load(page);
       loadMonthTransactions();
     } catch (ex) {
-      setPageErr(ex.response?.data?.message || 'Không thể xóa giao dịch');
+      showError(ex.response?.data?.message || 'Không thể xóa giao dịch');
       setDeleteConfirm(null);
     }
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    setErr('');
     const amount = Number(unformatNumberInput(form.amount));
     if (!Number.isInteger(amount) || amount <= 0) {
-      setErr('Số tiền phải là số nguyên lớn hơn 0 (VNĐ)');
+      showError('Số tiền phải là số nguyên lớn hơn 0 (VNĐ)');
       return;
     }
     if (!form.categoryId) {
-      setErr('Vui lòng chọn danh mục');
+      showError('Vui lòng chọn danh mục');
       return;
     }
     if (!form.date) {
-      setErr('Vui lòng chọn ngày giao dịch');
+      showError('Vui lòng chọn ngày giao dịch');
       return;
     }
     try {
       const walletIdToUse = Number(form.walletId);
       if (!walletIdToUse) {
-        setErr('Vui lòng chọn ví cho giao dịch này.');
+        showError('Vui lòng chọn ví cho giao dịch này.');
         return;
       }
 
@@ -318,6 +315,8 @@ export function Transactions() {
       }
 
       setSubmitting(true);
+      const isEditing = Boolean(editingTx);
+      const txTypeLabel = form.type === 'income' ? 'thu nhập' : 'chi tiêu';
       const payload = {
         walletId: walletIdToUse,
         categoryId: Number(form.categoryId),
@@ -338,6 +337,11 @@ export function Transactions() {
         });
       }
 
+      showSuccess(
+        isEditing
+          ? `Đã cập nhật giao dịch ${txTypeLabel} ${formatVND(amount)} thành công!`
+          : `Đã thêm giao dịch ${txTypeLabel} ${formatVND(amount)} thành công!`
+      );
       setOpen(false);
       setEditingTx(null);
       setShowAllCategories(false);
@@ -352,7 +356,7 @@ export function Transactions() {
       load(page);
       loadMonthTransactions();
     } catch (ex) {
-      setErr(
+      showError(
         ex.response?.data?.message ||
           ex.response?.data?.details?.join?.(', ') ||
           (editingTx ? 'Không thể cập nhật giao dịch' : 'Không thể tạo giao dịch')
@@ -501,7 +505,6 @@ export function Transactions() {
             leftIcon={Plus}
             size="lg"
             onClick={() => {
-              setErr('');
               setEditingTx(null);
               setCategoryFilter('');
               setForm({ ...initialTransactionForm, date: nowLocalDateTime() });
@@ -512,19 +515,6 @@ export function Transactions() {
           </Button>
         }
       />
-
-      {pageErr && (
-        <div
-          className="rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            backgroundColor: 'var(--app-danger-soft)',
-            borderColor: 'var(--app-danger-border)',
-            color: 'var(--app-danger-text)',
-          }}
-        >
-          {pageErr}
-        </div>
-      )}
 
       <div className="grid gap-6 xl:grid-cols-12">
         <Card variant="glass" className="xl:col-span-7">
@@ -544,7 +534,6 @@ export function Transactions() {
                 <CardTitle>
                   Lịch tháng {calendarMonth.split('-')[1]}/{calendarMonth.split('-')[0]}
                 </CardTitle>
-                <CardDescription>Bấm vào một ngày để xem chi tiết giao dịch</CardDescription>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -907,34 +896,15 @@ export function Transactions() {
       <Modal
         open={open}
         onClose={() => {
-          setErr('');
           setEditingTx(null);
           setCategoryFilter('');
           setShowAllCategories(false);
           setOpen(false);
         }}
         title={editingTx ? 'Sửa giao dịch' : 'Thêm giao dịch mới'}
-        description={
-          editingTx
-            ? 'Ảnh hưởng giao dịch cũ sẽ được hoàn nguyên trước khi áp dụng giao dịch mới.'
-            : 'Ghi nhận khoản thu hoặc chi mới vào ví của bạn.'
-        }
         size="sm"
       >
         <form onSubmit={submit} className="space-y-4">
-          {err && (
-            <div
-              className="rounded-xl border px-3.5 py-2.5 text-sm font-medium"
-              style={{
-                backgroundColor: 'var(--app-warning-soft)',
-                borderColor: 'var(--app-warning-border)',
-                color: 'var(--app-warning-text)',
-              }}
-            >
-              {err}
-            </div>
-          )}
-
           <div className="grid grid-cols-2 gap-3">
             <Select
               label="Loại giao dịch"
@@ -1116,7 +1086,6 @@ export function Transactions() {
               variant="outline"
               fullWidth
               onClick={() => {
-                setErr('');
                 setEditingTx(null);
                 setCategoryFilter('');
                 setShowAllCategories(false);

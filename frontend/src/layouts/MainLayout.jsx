@@ -57,52 +57,42 @@ const NAV_GROUPS = [
 const ROUTE_META = {
   '/': {
     title: 'Bảng điều khiển',
-    subtitle: 'Tổng quan dòng tiền, số dư và ngân sách',
     icon: LayoutDashboard,
   },
   '/transactions': {
     title: 'Giao dịch',
-    subtitle: 'Theo dõi thu chi hằng ngày theo lịch và danh sách',
     icon: Receipt,
   },
   '/wallets': {
     title: 'Ví của bạn',
-    subtitle: 'Quản lý nguồn tiền và số dư từng ví',
     icon: Wallet,
   },
   '/budget': {
     title: 'Ngân sách',
-    subtitle: 'Kiểm soát hạn mức và gợi ý chi tiêu theo tháng',
     icon: Target,
   },
   '/savings': {
     title: 'Tiết kiệm & Mục tiêu',
-    subtitle: 'Quản lý quỹ tiết kiệm và tiến độ mục tiêu tài chính',
     icon: PiggyBank,
   },
   '/reports': {
     title: 'Phân tích & Báo cáo',
-    subtitle: 'Xu hướng, tổng kết tháng và gợi ý tối ưu chi tiêu',
     icon: BarChart3,
   },
   '/notifications': {
     title: 'Thông báo',
-    subtitle: 'Cảnh báo ngân sách và cột mốc tiết kiệm',
     icon: Bell,
   },
   '/menu-tools': {
     title: 'Menu thao tác',
-    subtitle: 'Danh mục, giao diện, lịch sử và xuất dữ liệu',
     icon: SlidersHorizontal,
   },
   '/profile': {
     title: 'Hồ sơ cá nhân',
-    subtitle: 'Cập nhật thông tin tài khoản và bảo mật',
     icon: User,
   },
   '/about': {
     title: 'Giới thiệu',
-    subtitle: 'Thông tin về hệ thống Spendify',
     icon: Info,
   },
 };
@@ -222,9 +212,6 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate, isMobile = fa
               transition={{ duration: 0.2 }}
               className="min-w-0"
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                Fintech Suite
-              </p>
               <p className="truncate text-base font-bold tracking-tight text-white">
                 Spendify
               </p>
@@ -465,9 +452,6 @@ export function MainLayout() {
                 <h2 className="truncate text-base font-bold tracking-tight text-app-text sm:text-lg">
                   {currentMeta.title}
                 </h2>
-                <p className="hidden truncate text-xs text-app-muted sm:block">
-                  {currentMeta.subtitle}
-                </p>
               </div>
             </div>
 

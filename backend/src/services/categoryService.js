@@ -43,7 +43,7 @@ export function create(actorUserId, data) {
 export function update(actorUserId, categoryId, data) {
   const current = categoryRepository.findById(categoryId, actorUserId);
   if (!current) {
-    const err = new Error('Category not found');
+    const err = new Error('Không tìm thấy danh mục');
     err.status = 404;
     throw err;
   }
@@ -80,7 +80,7 @@ export function update(actorUserId, categoryId, data) {
 export function remove(actorUserId, categoryId) {
   const current = categoryRepository.findById(categoryId, actorUserId);
   if (!current) {
-    const err = new Error('Category not found');
+    const err = new Error('Không tìm thấy danh mục');
     err.status = 404;
     throw err;
   }

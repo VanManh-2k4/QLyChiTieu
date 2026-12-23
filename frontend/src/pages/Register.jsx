@@ -71,7 +71,6 @@ export function Register() {
   return (
     <AuthLayout
       title="Tạo tài khoản"
-      subtitle="Nhập thông tin để đăng ký Spendify"
       footer={
         <>
           Đã có tài khoản?{' '}

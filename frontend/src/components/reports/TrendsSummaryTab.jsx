@@ -251,9 +251,6 @@ export function TrendsSummaryTab({
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h3 className="text-section-title text-app-text">Điểm sức khỏe tài chính</h3>
-                    <p className="mt-1 text-xs text-app-muted">
-                      Tính theo tỷ lệ tiết kiệm, xu hướng chi, ngân sách và thu nhập.
-                    </p>
                   </div>
                   <div
                     className="flex items-baseline gap-1 rounded-2xl border px-5 py-3"
